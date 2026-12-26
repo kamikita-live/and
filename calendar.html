@@ -11,7 +11,7 @@ main{max-width:980px;margin:auto}nav,section,aside,.actions,.date,nav div,#tabs{
 a,button,summary{cursor:pointer;text-decoration:none;color:#314fa7;font:inherit;font-size:14px;border:none;background:none;padding:0 14px;min-height:44px;border-radius:24px;display:inline-flex;align-items:center;justify-content:center;gap:7px;touch-action:manipulation}
 :focus-visible{outline:3px solid #8c70ec;outline-offset:2px}
 button:hover,a:hover{background:#e0e7ff}.primary,[aria-pressed=true]{background:#314fab;color:white;font-weight:600}.primary:hover,[aria-pressed=true]:hover{background:#213781}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-header{position:relative;border-radius:24px;overflow:hidden;background:#0c142e;aspect-ratio:2.92}header img{position:absolute;height:100%;object-fit:cover;display:block}header img:first-child{width:52%;left:-1%;mask-image:linear-gradient(90deg,#000 73%,transparent)}header img:last-child{width:56%;right:0;object-position:center 30%;mask-image:linear-gradient(90deg,transparent,#000 22%)}
+header{position:relative;border-radius:24px;overflow:hidden;background:#0c142e;aspect-ratio:2.92}header img{position:absolute;height:100%;object-fit:cover;display:block}header picture:first-child img{width:52%;left:-1%;mask-image:linear-gradient(90deg,#000 73%,transparent)}header picture:last-child img{width:56%;right:0;object-position:center 30%;mask-image:linear-gradient(90deg,transparent,#000 22%)}
 section{margin:24px 0 16px}h1,h2,p{margin:0}h1{font-size:25px}h2{font-size:22px;line-height:1.35;overflow-wrap:anywhere}small,footer,.meta{color:#536584;font-size:14px}#tabs{gap:3px;background:#e5ebfb;border-radius:30px;padding:3px}#tabs button{min-width:72px}
 article{background:white;border:1px solid #dce3f7;border-radius:20px;padding:21px 24px 9px;display:grid;grid-template-columns:112px minmax(0,1fr) auto;gap:10px 26px;margin-bottom:14px;box-shadow:0 5px 24px #22387b07;overflow-wrap:anywhere}
 .date{grid-row:1/4;flex-direction:column;justify-content:flex-start;border-right:1px dashed #bdc9ed;padding-right:24px;color:#3250a9;font-weight:600;gap:4px}.date b{font:700 35px/1.35 Georgia}.date span{font-size:14px;padding:3px 10px;border-radius:12px;background:#edf1ff}.date .past{color:#576783;background:#f1f3f9}.date .alert{color:#ae343c;background:#fff2f1}
@@ -21,12 +21,12 @@ aside{align-items:flex-start;gap:32px;flex-wrap:wrap;margin:2px 0 9px}aside b{fo
 .actions{border-top:1px solid #edf0f9;padding-top:3px;flex-wrap:wrap;gap:5px;margin-top:5px}.actions>*{padding:0 9px}.actions button{margin-left:auto}.actions a:first-child{margin-left:-9px}.actions button:last-child{margin-right:-9px}
 footer{text-align:center;padding:15px 0 32px}footer a{padding:0 4px}.meta{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:3px 5px}.meta button{font-size:14px;padding:0 8px}
 details{background:#e8eefc;border-radius:16px;margin:12px 0;padding:0 15px}summary{display:flex;justify-content:space-between;padding:0;list-style:none;font-weight:500}summary::-webkit-details-marker{display:none}details[open] svg{transform:rotate(180deg)}details a{display:block;border-top:1px solid #d7e1fc;border-radius:0;padding:13px 0;overflow-wrap:anywhere;color:#263967}details small{display:block;margin-bottom:4px}details.warn{background:#fff1df}.warn summary{color:#934920}
-dialog{padding:0;border:0;border-radius:14px;max-width:96vw}dialog img{display:block;max-height:88vh;max-height:88dvh;max-width:96vw}dialog::backdrop{background:#071432cf}dialog button{position:absolute;right:8px;top:8px;background:white;box-shadow:0 2px 10px #0003}
+dialog{padding:0;border:0;border-radius:14px;max-width:96vw}dialog img{display:block;width:min(96vw,55vh);width:min(96vw,55dvh);max-height:88vh;max-height:88dvh;max-width:96vw}#photoState{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#11224ada;color:white;font-size:13px;white-space:nowrap;border-radius:20px;padding:6px 12px}#photoState:empty{display:none}dialog::backdrop{background:#071432cf}dialog button{position:absolute;right:8px;top:8px;background:white;box-shadow:0 2px 10px #0003}
 .empty{background:white;padding:28px 14px;border-radius:16px;text-align:center}.empty p{margin-bottom:12px}
 #toast{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border-radius:20px;background:#11224a;color:white;padding:10px 20px;white-space:nowrap;box-shadow:0 5px 20px #15264d30;font-size:14px}#toast:empty{display:none}[hidden]{display:none!important}
 @media(max-width:700px){
  nav{padding:9px 0}strong{font-size:26px}nav a,nav button{padding:0 10px}
- header{border-radius:17px;aspect-ratio:2.35}header img:first-child{object-fit:contain;width:54%}header img:last-child{width:57%;object-position:54% center}
+ header{border-radius:17px;aspect-ratio:2.35}header picture:first-child img{object-fit:contain;width:54%}header picture:last-child img{width:57%;object-position:54% center}
  section{margin:17px 0 12px}section h1{font-size:20px}#tabs button{min-width:0;padding:0 12px}
  article{padding:15px 16px 7px;grid-template-columns:minmax(0,1fr) auto;gap:12px 10px;border-radius:18px}
  .date{grid-area:1/1/2/-1;flex-direction:row;align-items:center;gap:8px;padding:0;border:0}.date b{font-size:23px;line-height:1}.date span{margin-left:auto}.date small{font-size:14px}
@@ -41,14 +41,25 @@ dialog{padding:0;border:0;border-radius:14px;max-width:96vw}dialog img{display:b
 <body>
 <main>
 <nav><strong>And& ✧</strong><div><a href="https://weibo.com/u/8219237641">官方微博</a><button class="primary" id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4"/></svg>分享排期</button></div></nav>
-<header><img src="1.jpg" alt="And& 星空团标"><img src="2.jpg" alt="And& 六人合照"></header>
+<header>
+  <picture>
+    <source type="image/webp" media="(max-width:700px)" srcset="optimized/logo-sm.webp">
+    <source type="image/webp" srcset="optimized/logo-lg.webp">
+    <img src="1.jpg" fetchpriority="high" alt="And& 星空团标">
+  </picture>
+  <picture>
+    <source type="image/webp" media="(max-width:700px)" srcset="optimized/group-sm.webp">
+    <source type="image/webp" srcset="optimized/group-lg.webp">
+    <img src="2.jpg" fetchpriority="high" alt="And& 六人合照">
+  </picture>
+</header>
 <section><h1>演出日历</h1><div id="tabs" role="group" aria-label="筛选场次"><button aria-pressed="true">近期</button><button>全部</button><button>已结束</button></div></section>
 <div id="urgent"></div><div id="list"></div><div id="news"></div>
 <footer>
 <div class="meta"><span id="updated" role="status">正在核对排期…</span><button id="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg>刷新</button></div>
 北京时间 · 非官方整理 · 以<a href="https://weibo.com/u/8219237641">@And_Official</a>公告为准
 </footer></main>
-<dialog id="modal" aria-label="演出海报"><button id="close">关闭</button><img alt="演出海报" id="poster"></dialog>
+<dialog id="modal" aria-label="演出海报"><button id="close">关闭</button><img alt="演出海报" id="poster"><span role="status" id="photoState"></span></dialog>
 <div id="toast" role="status"></div>
 <script>const data=/*SNAPSHOT*/;</script>
 <script>
@@ -85,7 +96,15 @@ function render(){
    node(date,'span',status||(past?'已结束':day===today?'今天':day===tomorrow?'明天':'待演出'),status?'alert':past?'past':'')
    const info=node(card,'div','','info');node(info,'h2',title)
    node(info,'p',venue).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>')
-   if(pic){const b=node(card,'button','','pic'),im=node(b,'img','','poster');im.alt='查看'+day+'海报';im.src=pic+'.jpg';b.onclick=()=>{$('poster').src=im.src;$('modal').showModal()}}
+   if(pic){
+     const b=node(card,'button','','pic'),frame=node(b,'picture')
+     const preview='optimized/poster-'+pic
+     const source=node(frame,'source');source.type='image/webp';source.srcset=preview+'.webp'
+     const im=node(frame,'img','','poster')
+     im.alt='查看'+day+'海报';im.loading='lazy';im.decoding='async'
+     im.style.aspectRatio='5/8';im.src=preview+'.jpg'
+     b.onclick=()=>openPoster(pic,im.currentSrc||im.src)
+   }
    const details=node(card,'div','','details'),times=node(details,'aside')
    for(const [label,hours] of [['舞台',stage],['物贩'+(table?' · '+table:''),goods]]){
      const group=node(times,'div');node(group,'small',(status?'原':'')+label);node(group,'b',hours.replace(/^(\d\d:\d\d)-(\d\d:\d\d)$/,'$1–$2'))
@@ -109,6 +128,15 @@ function render(){
 }
 async function clip(s){try{await navigator.clipboard.writeText(s);msg('已复制')}catch{prompt('长按复制',s)}}
 $('share').onclick=async()=>{const url=offline?'https://www.sina.cn/media/8219237641':new URL('./',location.href).href;try{if(navigator.share)return await navigator.share({title:document.title,url})}catch(e){if(e.name==='AbortError')return}clip(url)}
+let photoRequest=0
+function openPoster(id,preview){
+  const token=++photoRequest,modal=$('modal'),poster=$('poster'),state=$('photoState')
+  poster.src=preview;state.textContent='高清海报加载中…';modal.showModal()
+  const full=new Image()
+  full.onload=()=>{if(token===photoRequest&&modal.open){poster.src=full.src;state.textContent=''}}
+  full.onerror=()=>{if(token===photoRequest&&modal.open)state.textContent='高清图未加载，请重新打开重试'}
+  full.src=id+'.jpg'
+}
 $('close').onclick=()=>$('modal').close()
 $('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()}
 let lastFetch=0
@@ -123,10 +151,12 @@ async function sync(manual=false){
   if(!r.ok)throw Error()
   const result=await r.json()
   if(!Array.isArray(result.events)||!result.events.length)throw Error()
+  const before=view
   if(result.attempted||!view.attempted)view=result
   const stale=result.checked&&Date.now()-Date.parse(result.checked.replace(' ','T')+':00+08:00')>86400000;const note=stale?'请复核官博 · 上次核对 ':result.issue==='partial'?'部分待核实 · ':result.issue?'同步暂不可用 · 上次记录 ':'云端核对 · '
   $('updated').textContent=note+view.checked
-  lastFetch=Date.now();render();notices()
+  lastFetch=Date.now()
+  if(manual||JSON.stringify(before.events)!==JSON.stringify(view.events)||JSON.stringify(before.notices)!==JSON.stringify(view.notices)){render();notices()}
   if(manual)msg(result.issue?'已保留可用排期':'已读取云端排期')
  }catch{$('updated').textContent='网络异常 · 上次记录 '+view.checked}
  finally{clearTimeout(timer);$('refresh').disabled=false;pending=false}
