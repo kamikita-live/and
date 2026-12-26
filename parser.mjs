@@ -1,0 +1,130 @@
+import fs from 'node:fs'
+const SEED=JSON.parse(fs.readFileSync('seed.json','utf8'))
+// The only upstream is the public Sina mirror of this exact Weibo account.
+// No user-supplied URL, profile, event, credentials or headers are accepted.
+const UID='8219237641', base='https://www.sina.cn', feed=base+'/media/'+UID
+const seedId='5378923623352196'
+const minute=60000, day=86400000
+const cn = t => new Date(t+8*3600000).toISOString().slice(0,16).replace('T',' ')
+function check(ok,msg){if(!ok)throw Error(msg)}
+function clean(s){
+  return s.replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]*>/g,'')
+    .replace(/&(?:nbsp|amp|quot|lt|gt|#39);/g,v=>({'&nbsp;':' ','&amp;':'&','&quot;':'"','&lt;':'<','&gt;':'>','&#39;':"'"})[v])
+    .replace(/[\u200b-\u200f\ufeff]/g,'').trim()
+}
+function listing(html){
+  check(html.includes('<title>And_Official的微博_新浪新闻</title>'),'source-format')
+  const found=new Map()
+  for(const [,id,body] of html.matchAll(/<a class="post-link" href="\/news\/detail\/(\d{15,19})\.html">([\s\S]*?)<\/article>/g)){
+    if(!body.includes('class="uname">And_Official</div>'))continue
+    const when=body.match(/class="time">(\d{4}-\d\d-\d\d \d\d:\d\d)</)?.[1]
+    const text=clean(body.match(/class="post-text">([\s\S]*?)<\/div>/)?.[1]||'')
+    if(when&&text)found.set(id,{id,when,text})
+  }
+  check(found.size>0,'no-posts')
+  return [...found.values()].sort((a,b)=>b.when.localeCompare(a.when))
+}
+function detail(html,post){
+  check(html.includes('/news/detail/'+post.id+'.html')&&/class="username">\s*<span>And_Official<\/span>/.test(html)
+        &&html.includes('class="pub-time">'+post.when.slice(2)+'</span>'),'source-mismatch')
+  const article=html.match(/<article class="article-content">([\s\S]*?)<\/article>/)?.[1]||''
+  const text=clean(article.match(/<p>([\s\S]*?)<\/p>/)?.[1]||'')
+  check(text&&text.length<18000,'no-detail')
+  return text
+}
+function range(value){
+  const m=value.match(/^(\d{1,2})\s*[:：]?\s*(\d\d)\s*[-~～—–至－]\s*(\d{1,2})\s*[:：]?\s*(\d\d)(.*)$/)
+  if(!m||+m[1]>23||+m[3]>23||+m[2]>59||+m[4]>59)return null
+  const a=m[1].padStart(2,'0')+':'+m[2], b=m[3].padStart(2,'0')+':'+m[4]
+  if(b<=a)return null
+  return [a+'-'+b,m[5].trim().replace(/^[(（]|[)）]$/g,'').trim()]
+}
+function rows(text,post){
+  const result=[]
+  const blocks=text.split(/日程\s*[：:]/).slice(1)
+  check(blocks.length>0&&blocks.length<=20,'schedule-format')
+  for(const block of blocks){
+    const m=block.match(/^\s*(20\d\d)年\s*(\d{1,2})月\s*(\d{1,2})日/)
+    check(m,'date-format')
+    const date=[m[1],m[2].padStart(2,'0'),m[3].padStart(2,'0')].join('-')
+    check(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date&&Math.abs(Date.parse(date)-Date.parse(post.when.slice(0,10)))<120*day,'date-invalid')
+    function field(label){
+      return (block.match(new RegExp('(?:^|\\n|[🎧📍⏰🎁💃👗])\\s*'+label+'\\s*[:：]\\s*([^\\n🎧📍⏰🎁💃👗📅]*)','u'))?.[1]||'').trim().slice(0,110)
+    }
+    const event=field('活动'),link=event.match(/https?:\/\/t\.cn\/[A-Za-z0-9]+/)?.[0]?.replace(/^http:/,'https:')||''
+    const name=event.replace(/https?:\/\/\S+/g,'').trim()||'活动名称待公布'
+    const venue=field('地点'),s=field('舞台'),g=field('物贩')
+    const stage=range(s), merch=range(g)
+    const absent=field('缺席成员'), present=field('出席成员')
+    const people=absent&&absent!=='无'?absent+' 缺席':present==='全员'?'全员出席':present?'出席 · '+present:''
+    const status=/演出取消|取消演出/.test(name)||/^(?:已)?取消/.test(s)?'已取消':/延期|改期待定/.test(s)?'已延期':''
+    check(venue&&s&&(stage||status||/待定|待宣|待公布|未定/.test(s)),'stage-format')
+    check(!g||merch||/待定|待宣|待公布|未定|无|取消|另行|结束后/.test(g),'goods-format')
+    const prior=post.id===seedId&&SEED.events.find(e=>e[0]===date&&e[2]===venue)
+    const row=[date,name,venue,stage?.[0]||s,merch?.[0]||g||'待公布',merch?.[1]||'',people,field('衣装'),prior?.[8]||0,prior?.[9]||link,prior?.[10]||post.id,status]
+    result.push(row)
+  }
+  return result
+}
+function merge(sources,notices){
+  const items=new Map()
+  // Each post is an atomic revision. Re-reading an edited post replaces its old dates.
+  for(const post of Object.values(sources).sort((a,b)=>a.when.localeCompare(b.when))){
+    for(const e of post.events){
+      const row=e.slice(), key=row[0]+'|'+row[2].replace(/\s/g,'')+'|'+row[3]
+      const same=[...items].filter(([,v])=>v.row[0]===row[0]&&v.row[2]===row[2]&&v.row[1]===row[1]&&v.when!==post.when)
+      if(same.length===1&&!post.events.some(x=>x!==e&&x[0]===e[0]&&x[2]===e[2]&&x[1]===e[1]))items.delete(same[0][0])
+      items.set(key,{row,when:post.when})
+    }
+  }
+  for(const notice of notices.slice().reverse()){
+    const content=notice.text.split('//')[0]
+    const dates=[...content.matchAll(/(?:^|[^\d])(?:(20\d\d)年)?(\d{1,2})[月/.](\d{1,2})(?:日|号)?(?!\d)/g)]
+    if(dates.length!==1)continue
+    const [,year,mo,d]=dates[0]
+    const candidates=[...items.values()].filter(({row,when})=>when<=notice.when&&(!year||year===row[0].slice(0,4))&&+row[0].slice(5,7)===+mo&&+row[0].slice(-2)===+d&&Math.abs(Date.parse(row[0])-Date.parse(notice.when.slice(0,10)))<65*day)
+    if(candidates.length!==1)continue
+    const row=candidates[0].row
+    if(!content.includes(row[1])&&!content.includes(row[2]))continue
+    if(/(?:演出|演出活动|本场|活动)(?:已|临时|正式)?取消|取消(?:本场|此次|本次)?演出/.test(content)&&!/未取消|不取消|取消通知作废|恢复|不会取消/.test(content))row[11]='已取消'
+    else if(/(?:演出|本场|活动)(?:将|已)?(?:延期|改期)/.test(content))row[11]='改期公告'
+    else continue
+    row[12]=notice.id
+  }
+  return [...items.values()].map(i=>i.row).sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]))
+}
+async function getPage(url){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000)
+  try{
+    const r=await fetch(url,{redirect:'error',signal:controller.signal,headers:{Accept:'text/html'}})
+    check(r.ok,'sina-'+r.status)
+    const html=await r.text()
+    check(html.length<1200000,'source-size')
+    return html
+  }finally{clearTimeout(timer)}
+}
+const isSchedule=t=>/日程\s*[:：]\s*20\d\d年/.test(t)&&/活动\s*[:：]|演出情报/.test(t)
+async function collect(old,now,get=getPage){
+  const list=listing(await get(feed))
+  check(!old?.latest||list[0].when>=old.latest,'older-feed')
+  const sources={...old?.sources}
+  if(!sources[seedId])sources[seedId]={when:'2026-12-22 13:53',events:SEED.events}
+  const cutoff=cn(now-24*day),today=cn(now).slice(0,10)
+  const schedules=list.filter(p=>isSchedule(p.text)&&(p.when>=cutoff||sources[p.id]?.events.some(e=>e[0]>=today))).slice(0,6)
+  const notices=list.filter(p=>p.when>=cn(now-8*day)&&!isSchedule(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,4}出席|暂停演出|恢复演出|演出情报|舞台[:：]|物贩[:：]|本次演出/.test(p.text.split('//')[0])).slice(0,6)
+  const issues=[]
+  await Promise.all(schedules.map(async p=>{
+    try{
+      const full=detail(await get(base+'/news/detail/'+p.id+'.html'),p)
+      const events=rows(full,p)
+      check(events.length>0,'empty-schedule')
+      sources[p.id]={when:p.when,events}
+    }catch(err){issues.push({id:p.id,when:p.when,text:'排期正文暂无法确认，请查看原帖。'})}
+  }))
+  if(!schedules.length&&!old&&list.some(p=>p.id===seedId))throw Error('source-format')
+  const events=merge(sources,notices)
+  return {sources,events,latest:list[0].when,notices:[...issues,...notices].sort((a,b)=>b.when.localeCompare(a.when)),partial:issues.length>0,read:schedules.length-issues.length}
+}
+
+export {collect,cn,rows,merge,range,listing,detail,SEED}
+
