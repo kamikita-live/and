@@ -1,0 +1,246 @@
+const icons={
+ away:'M6 18 18 6M6 6h12v12',share:'M12 15V3m-5 5 5-5 5 5M5 11H3.5V20H20.5V11H19',
+ left:'m15 6-6 6 6 6',right:'m9 6 6 6-6 6',up:'m6 15 6-6 6 6',down:'m6 9 6 6 6-6',
+ cal:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 4h1m3 0h1m3 0h1M8 17h1m3 0h1',
+ add:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-8 3v5m-2.5-2.5h5',
+ close:'m6 6 12 12M6 18 18 6',
+ refresh:'M20 10a8 8 0 1 0-2 8M20 4v6h-6',time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 7v5l3 2',
+ pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ stage:'M14 4a4 4 0 1 1 6 6 4 4 0 1 1-6-6Zm-1 4L3 18l3 3 10-10M6 16l2 2',
+ goods:'M4 8h16l1 13H3L4 8Zm4 2V6a4 4 0 1 1 8 0v4',
+ people:'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 12 0v1M16 5a3.5 3.5 0 0 1 0 7m1 3q5 0 5 5',
+ look:'M9 3a3 3 0 0 0 6 0l7 4-3 5-2-1v10H7V11l-2 1-3-5Z',
+ zoom:'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',copy:'M9 8h12v13H9zM15 5V3H3v13h3',
+ news:'M3 10v5h5l11 5V4L8 10ZM8 10v5l2 6H6l-2-6M22 10v4',
+ save:'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4'
+}
+const $=id=>document.getElementById(id)
+const node=(p,type,text='',cls='')=>{const a=document.createElement(type);a.className=cls;a.textContent=text;p?.append(a);return a}
+function ico(key){
+ const el=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ el.setAttribute('viewBox','0 0 24 24');el.setAttribute('aria-hidden','true');el.setAttribute('class','icon')
+ el.innerHTML='<path d="'+icons[key]+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+ return el
+}
+document.querySelectorAll('i[data-i]').forEach(i=>i.replaceWith(ico(i.dataset.i)))
+function btn(p,label,cls,fn,icon,alt){
+ const el=node(p,'button',label,cls);el.onclick=fn
+ if(icon)el.prepend(ico(icon))
+ if(alt){el.setAttribute('aria-label',alt);el.title=alt}
+ return el
+}
+function link(p,label,href,icon=false){
+ const a=node(p,'a',label);a.href=href;a.rel='noopener noreferrer';a.target='_blank'
+ if(icon)a.append(ico('away'));return a
+}
+const sortRows=()=>[...model.events].sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]))
+const byMonth=()=>sortRows().filter(e=>e[0].startsWith(month))
+const offline=location.protocol==='file:'
+const calendarLink=new URL('./',location.href).href
+const storage='and:8219237641:schedule:v1'
+let model=snapshot,expanded=new Set(),selected,month,timers=[],nextShow=null,minuteDrawn='',lastRead=0,busy=false,toastTimer
+if(!offline)try{const cached=JSON.parse(localStorage.getItem(storage));if(accept(cached,model))model=cached}catch{}
+const now=()=>Date.now()
+function msg(text){clearTimeout(toastTimer);$('toast').textContent=text;toastTimer=setTimeout(()=>$('toast').textContent='',2600)}
+async function clip(s){
+ try{await navigator.clipboard.writeText(s);msg('已复制')}catch{prompt('请长按复制',s)}
+}
+function download(blob,name){
+ const a=node(document.body,'a');a.download=name;a.href=URL.createObjectURL(blob);a.hidden=true
+ a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),80000)
+}
+function modal(title,cls=''){
+ const d=$('modal');d.className=cls;$('dialogTitle').textContent=title
+ const el=$('dialogBody');el.replaceChildren()
+ if(!d.open)d.showModal()
+ d.scrollTop=0;return el
+}
+$('close').onclick=()=>$('modal').close()
+$('modal').addEventListener('click',e=>{
+ const d=$('modal'),r=d.getBoundingClientRect()
+ if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()
+})
+$('modal').onclose=()=>{$('dialogBody').replaceChildren()}
+function photo(e){
+ const p=modal(e[1]+' · '+dateLabel(e[0]),'photo')
+ const im=node(p,'img');im.alt='演出海报';im.src='optimized/poster-'+e[8]+'.webp'
+ const full=new Image();full.onload=()=>im.src=full.src;full.onerror=()=>node(p,'p','高清图未加载，可稍后重试。')
+ full.src=e[8]+'.jpg'
+}
+function calendarSheet(e){
+ const p=modal('加入日历'),r=calendarRange(e)
+ if(!r)return
+ node(p,'h3',e[1]);node(p,'p',e[0]+'  周'+week(e[0])+' · '+e[2])
+ const summary=node(p,'div','','notice')
+ node(summary,'span','舞台　'+showTime(e[3]))
+ node(summary,'span','物贩　'+showTime(e[4])+(e[5]?' · '+e[5]:''))
+ const label=node(p,'label','提醒时间'),sel=node(p,'select');label.htmlFor=sel.id='alarm'
+ const passed=r[0]<=now()
+ for(const [t,v] of [['提前 1 小时',60],['提前 1 天',1440],['不提醒',0]]){
+  const opt=node(sel,'option',t);opt.value=v;opt.disabled=v>0&&r[0]-v*60000<=now()
+ }
+ sel.value=sel.options[0].disabled?'0':'60'
+ node(p,'p',passed?'本场已开始或已结束，可以导入作观演记录。':'用手机日历打开 .ics 文件并确认导入。改期后请重新核对。')
+ node(p,'p','网页无需日历权限。导入和提醒由你的日历应用管理。','privacy')
+ btn(p,'下载日历文件','primary',()=>{download(new Blob([ics(e,Number(sel.value))],{type:'text/calendar;charset=utf-8'}),'And-'+e[0]+'-'+cnStamp(r[0]).slice(11,16).replace(':','')+'.ics');$('modal').close()},'save')
+}
+const dayWord=(d,t)=>'周'+week(d)+(d===cnDay(t)?' · 今天':d===dayShift(cnDay(t),1)?' · 明天':'')
+const eventKey=e=>JSON.stringify([e[0],e[1],e[2],e[3],e[10]])
+const showTime=s=>s.replace(/(\d)-(\d)/,'$1–$2')
+const motion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'
+function renderEvent(e,p){
+ const [day,title,venue,stage,goods,stall,people,outfit,pic,url,post,status,change]=e
+ const key=eventKey(e),open=expanded.has(key)
+ const card=node(p,'article','','paper event'+(open?' open':'')+(day===selected?' chosen':''))
+ card.dataset.date=day;card.setAttribute('aria-label',dateLabel(day)+' '+title)
+ const head=btn(card,'','rowHead',()=>{
+   const top=card.getBoundingClientRect().top
+   if(open)expanded.delete(key)
+   else expanded.add(key)
+   selected=day
+   for(const item of $('events').children)item.classList.toggle('chosen',item.dataset.date===day)
+   markSelected()
+   const box=document.createDocumentFragment()
+   timers=timers.filter(r=>r.e!==e)
+   renderEvent(e,box)
+   const replacement=box.firstChild
+   card.replaceWith(box);tick()
+   replacement.firstChild.focus({preventScroll:true})
+   if(top<0||(!open&&replacement.getBoundingClientRect().bottom>innerHeight-12))replacement.scrollIntoView({block:'nearest',behavior:motion()})
+ },null,(open?'收起':'展开')+dateLabel(day)+' '+title)
+ head.setAttribute('aria-expanded',open)
+ const date=node(head,'span','','when')
+ node(date,'b',day.slice(5).replace('-','.'));node(date,'small',dayWord(day,now()))
+ const compact=node(head,'span','','brief')
+ node(compact,'b',title)
+ node(compact,'small',venue).prepend(ico('pin'))
+ const briefTimes=node(head,'span','','briefTimes')
+ if(!status){
+  for(const [label,s] of [['舞台',stage],['物贩',goods]]){
+   const a=node(briefTimes,'span');node(a,'small',label);node(a,'b',showTime(s))
+  }
+ }
+ const st=node(head,'span','','status')
+ timers.push({el:st,e,open})
+ head.append(ico(open?'up':'down'))
+ if(!open)return
+ const content=node(card,'div','','eventrow'),info=node(content,'div','','info')
+ node(info,'h3',title);node(info,'p',venue,'venue').prepend(ico('pin'))
+ if(people||outfit){
+  const tags=node(info,'div','','tags')
+  if(people)node(tags,'span',people,'tag'+(people.includes('缺席')?' warn':'')).prepend(ico('people'))
+  if(outfit)node(tags,'span',outfit,'tag pink').prepend(ico('look'))
+ }
+ if(pic){
+  const button=btn(content,'','posterbtn',()=>photo(e),null,'查看'+day+'演出海报')
+  const img=node(button,'img');img.alt=title+' 海报';img.loading='lazy';img.src='optimized/poster-'+pic+'.webp'
+  img.onerror=()=>{img.onerror=null;img.src=pic+'.jpg'}
+  node(button,'span').append(ico('zoom'))
+ }
+ const hours=node(card,'div','','times')
+ for(const [label,s,icon] of [['舞台',stage,'stage'],['物贩'+(stall?' · '+stall:''),goods,'goods']]){
+  const col=node(hours,'div')
+  node(col,'small',(status?'原':'')+label).prepend(ico(icon))
+  node(col,'b',showTime(s))
+ }
+ const actions=node(card,'div','','actions'),links=node(actions,'div')
+ link(links,'排期原帖',postLink(post),true)
+ if(change)link(links,'变更公告',postLink(change),true)
+ else if(url)link(links,'活动详情',url,true)
+ const tools=node(actions,'div','','tools')
+ btn(tools,'','iconbtn',()=>clip(copySummary(e)),'copy','复制场次')
+ if(calendarRange(e))btn(tools,'加入日历','add',()=>calendarSheet(e),'add')
+}
+function tick(){
+ const t=now()
+ for(const {el,e,open} of timers){
+  const ph=phase(e,t),showClock=ph.type==='soon'&&(open||e===nextShow)
+  const description=showClock||ph.type!=='soon'?ph.text:'未开始'
+  if(el.dataset.phase!==description){
+   el.dataset.phase=description;el.className='status '+ph.type
+   el.replaceChildren();if(showClock)el.append(ico('time'))
+   el.append(document.createTextNode(description))
+   if(showClock)node(el,'strong')
+  }
+  if(showClock)el.lastChild.textContent=countdown(ph.until-t)
+ }
+}
+function markSelected(){
+ for(const day of $('days').children)day.setAttribute('aria-pressed',day.dataset.date===selected)
+ const hasDay=model.events.some(e=>e[0]===selected)
+ $('dateNote').textContent=hasDay||!byMonth().length?'':dateLabel(selected)+' 暂无演出'
+}
+function choose(d,scroll=false){
+ month=d.slice(0,7);selected=d
+ expanded=new Set(byMonth().filter(e=>e[0]===selected).map(eventKey))
+ draw()
+ if(!scroll)return
+ const row=$('events').querySelector('.chosen')
+ if(!row)return
+ const r=row.getBoundingClientRect()
+ if(r.bottom>innerHeight-10||r.top<10)row.scrollIntoView({block:'nearest',behavior:motion()})
+}
+function selectMonth(m){
+ const days=sortRows().filter(e=>e[0].startsWith(m)),today=cnDay(now())
+ return orderedRows(days,now())[0]?.[0]||(m===today.slice(0,7)?today:m+'-01')
+}
+function launchDay(){
+ const all=sortRows(),today=cnDay(now())
+ return all.find(e=>e[0]>=today&&!e[11]&&phase(e,now()).type!=='past')?.[0]||all.find(e=>e[0]===today)?.[0]||all.at(-1)?.[0]||today
+}
+function displayMonth(){
+ const start=month+'-01',offset=(new Date(start).getUTCDay()+6)%7
+ const n=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate()
+ const days=$('days'),all=model.events;days.replaceChildren()
+ for(let i=-offset;i<Math.ceil((offset+n)/7)*7-offset;i++){
+   const d=dayShift(start,i),shows=all.filter(e=>e[0]===d),active=shows.some(e=>!e[11])
+   const cls=[!d.startsWith(month)?'other':'',d===cnDay(now())?'today':'',active?'has':shows.length?'warn':''].join(' ')
+   const b=btn(days,String(Number(d.slice(8))),cls,()=>choose(d,true),null,d+' 周'+week(d)+(shows.length?' · '+shows.length+' 场':''))
+   b.dataset.date=d
+   if(d===cnDay(now()))b.setAttribute('aria-current','date')
+   if(shows.length)node(b,'span',active?'✦':'!','star').setAttribute('aria-hidden','true')
+ }
+ const total=byMonth().filter(e=>!e[11]).length
+ $('monthTotal').textContent='本月 '+total+' 场'
+ markSelected()
+}
+function draw(){
+ const t=now()
+ minuteDrawn=cnStamp(t).slice(0,16)
+ timers=[]
+ const list=$('events'),rows=orderedRows(byMonth(),t)
+ nextShow=nextEvent(rows,t)
+ $('month').replaceChildren(month.slice(0,4));node($('month'),'span','年');$('month').append(String(+month.slice(5)));node($('month'),'span','月')
+ displayMonth()
+ list.replaceChildren()
+ if(!rows.length){
+  const box=node(list,'div','','empty paper')
+  box.append(ico('cal'))
+  node(box,'h3','本月暂无已确认的演出')
+  const near=sortRows().filter(e=>!e[11]).sort((a,b)=>Math.abs(at(a[0])-at(selected))-Math.abs(at(b[0])-at(selected)))[0]
+  if(near)btn(box,'查看 '+(near[0].slice(0,4)!==month.slice(0,4)?near[0].slice(0,4)+' 年 ':'')+dateLabel(near[0])+' 演出','',()=>choose(near[0],true))
+ }
+ rows.forEach(e=>renderEvent(e,list));tick()
+ $('returnMonth').hidden=rows.length<3
+}
+$('back').onclick=()=>choose(selectMonth(monthMove(month,-1)))
+$('forward').onclick=()=>choose(selectMonth(monthMove(month,1)))
+$('today').onclick=()=>choose(cnDay(now()),true)
+$('returnMonth').onclick=()=>{
+ document.querySelector('.bar').scrollIntoView({block:'start',behavior:motion()})
+ $('days').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+}
+function notices(){
+ const expanded=document.querySelector('details')?.open
+ $('news').replaceChildren();$('attention').replaceChildren()
+ if(!model.notices.length)return
+ const warn=model.notices.some(p=>/取消|延期|调整|改期|变更|无法确认|暂停演出/.test(p.text)||(/缺席|无法.{0,4}出席/.test(p.text)&&p.when.slice(0,10)>=dayShift(cnDay(now()),-1)))
+ const group=node($(warn?'attention':'news'),'details')
+ group.open=expanded??warn
+ const s=node(group,'summary',(warn?'请核对演出公告':'官博动态')+' · '+model.notices.length)
+ s.prepend(ico('news'));s.append(ico('down'))
+ for(const post of model.notices){
+  const a=link(group,'',postLink(post.id));node(a,'small',post.when+' · 查看原帖 ↗')
+  a.append(post.text.slice(0,160)+(post.text.length>160?'…':''))
+ }
+}

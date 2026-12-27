@@ -1,0 +1,38 @@
+import fs from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+const source=fs.readFileSync('core.js','utf8')
+const c=vm.runInNewContext(source+'\n;({phase,at,ics,orderedRows,accept,cnDay})',{TextEncoder})
+const sample=['2026-12-27','演出测试','测试场馆','13:20-13:40','14:00-15:30','','全员','',0,'','1234567890123456','']
+const when=time=>c.at(sample[0],time)
+for(const [time,label] of [['13:19','距开演'],['13:20','演出中'],['13:40','距物贩'],['14:00','物贩中'],['15:30','已结束']])assert.equal(c.phase(sample,when(time)).text,label)
+const cancelled=[...sample];cancelled[11]='已取消'
+assert.throws(()=>c.ics(cancelled,60))
+const ics=c.ics(sample,1440)
+assert.ok(ics.includes('DTSTART:20261227T052000Z\r\nDTEND:20261227T073000Z'))
+assert.ok(ics.includes('TRIGGER:-P1D'))
+assert.ok(ics.split('\r\n').every(line=>Buffer.byteLength(line)<=75))
+assert.equal(c.cnDay(Date.parse('2026-12-31T16:00:00Z')),'2027-01-01')
+const earlier=[...sample],later=[...sample]
+earlier[0]='2026-12-26';later[0]='2026-12-28'
+assert.deepEqual([...c.orderedRows([earlier,later,sample],when('13:30'))],[sample,later,earlier])
+const data={events:[sample],notices:[],checked:'2020-01-01 12:00',attempted:'2020-01-01 12:00'}
+const fresh={...data,checked:'2020-01-02 12:00',attempted:'2020-01-02 12:00'}
+assert.ok(c.accept(fresh,data)&&!c.accept(data,fresh))
+assert.ok(!c.accept({...fresh,events:[]},data))
+const runtime=fs.readFileSync('runtime.js','utf8')
+const sync=runtime.slice(runtime.indexOf('function labelUpdate'),runtime.indexOf("$('refresh').onclick="))
+for(const [hostname,endpoint] of [['kamikita-live.github.io','./schedule.json'],['example.tcloudbaseapp.com','https://kamikita-live.github.io/and/schedule.json']]){
+ const el={refresh:{},updated:{}}
+ const ctx={model:data,location:{hostname},offline:false,busy:false,lastRead:0,$:k=>el[k],launchDay:()=>sample[0],
+  AbortController,setTimeout,clearTimeout,fetch:async(url,opts)=>{
+    assert.equal(url,endpoint);assert.equal(opts.credentials,'omit')
+    return {ok:true,text:async()=>JSON.stringify(fresh)}
+  }}
+ await vm.runInNewContext(source+'\n'+sync+'\nsync()',ctx)
+ assert.equal(ctx.model.checked,fresh.checked)
+ ctx.fetch=async()=>{throw Error('offline')}
+ await vm.runInContext('sync()',ctx)
+ assert.ok(el.updated.textContent.includes('保留'));assert.equal(ctx.model.checked,fresh.checked)
+}
+console.log('Calendar layout logic, time, ICS and schedule refresh OK')

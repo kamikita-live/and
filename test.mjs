@@ -14,4 +14,4 @@ assert.equal(merge({a:{...post,events}},[{...notice,text:'物贩取消'}])[0][11
 const changed=rows(sample.replace('1340-1400','1350-1410'),post)
 assert.equal(merge({a:{...post,events},b:{when:'2026-12-22 08:00',events:changed}},[]).length,1)
 console.log("OK")
-
+await import('./test-calendar.mjs')
