@@ -23,7 +23,8 @@ async function sync(manual=false){
   // GitHub Actions maintains the shared schedule. Both sites keep an inline fallback.
   const endpoint=location.hostname.endsWith('.tcloudbaseapp.com')
     ?'https://kamikita-live.github.io/and/schedule.json':'./schedule.json'
-  const next=await readData(endpoint,7000)
+  const plan=pollPlan(model.events,Date.now())
+  const next=await readData(endpoint+(plan.active?'?minute='+plan.tick:''),7000)
   const changed=JSON.stringify([next.events,next.notices])!==JSON.stringify([model.events,model.notices])
   const launchBefore=launchDay()
   model=next
@@ -47,7 +48,7 @@ function heartbeat(){
  if(document.hidden)return
  if(minuteDrawn!==cnStamp(now()).slice(0,16)&&!$('modal').open&&!document.activeElement.closest('article, #calendar'))draw()
  tick()
- if(!offline&&Date.now()-lastRead>600000)sync()
+ if(!offline&&Date.now()-lastRead>=60000*pollPlan(model.events,now()).pageMinutes)sync()
 }
 setInterval(heartbeat,1000)
 document.addEventListener('visibilitychange',()=>{heartbeat();if(!document.hidden&&!offline&&Date.now()-lastRead>60000)sync()})

@@ -32,12 +32,19 @@ function countdown(ms){
  return (days?days+' 天 ':'')+[Math.floor(total/3600)%24,Math.floor(total/60)%60,total%60].map(two).join(':')
 }
 const goodDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&Number.isFinite(at(d))&&cnDay(at(d))===d
+function validChange(x,idOK,stamp){
+ if(x==null)return true
+ const tags=a=>a==null||Array.isArray(a)&&a.every(v=>typeof v==='string'&&v.length<=12)
+ const area=x.area
+ return typeof x==='object'&&tags(x.absent)&&tags(x.early)&&(!x.membersPost||idOK(x.membersPost))&&
+  (!area||idOK(area.id)&&stamp(area.when)&&(area.review===true||[area.from,area.to].every(s=>typeof s==='string'&&s.length<120)&&!!area.to))
+}
 function validSnapshot(o){
  const idOK=v=>typeof v==='string'&&/^[A-Za-z0-9]{6,19}$/.test(v),stamp=s=>typeof s==='string'&&goodDay(s.slice(0,10))&&/^.{10} (?:[01]\d|2[0-3]):[0-5]\d$/.test(s)
  return !!o&&!Object.hasOwn(o,'sources')&&stamp(o.checked)&&stamp(o.attempted)&&o.attempted>=o.checked&&Array.isArray(o.events)&&o.events.length>0&&o.events.length<2000&&
  o.events.every(e=>Array.isArray(e)&&e.length>=11&&goodDay(e[0])&&e.slice(1,8).every(v=>typeof v==='string'&&v.length<=240)&&e[1]&&e[2]&&e[3]&&
  [0,3,4].includes(e[8])&&typeof e[9]==='string'&&(!e[9]||/^https:\/\/(?:weibo\.com|m\.weibo\.cn|t\.cn|www\.weibo\.com)\/[^\s]+$/.test(e[9]))&&
- idOK(e[10])&&(!e[11]||['已取消','已延期','改期公告'].includes(e[11]))&&(!e[12]||idOK(e[12])))&&
+ idOK(e[10])&&(!e[11]||['已取消','已延期','改期公告'].includes(e[11]))&&(!e[12]||idOK(e[12]))&&validChange(e[13],idOK,stamp))&&
  Array.isArray(o.notices)&&o.notices.every(n=>n&&stamp(n.when)&&idOK(n.id)&&typeof n.text==='string'&&n.text.length<50000)
 }
 function accept(o,prior){
@@ -111,4 +118,19 @@ function monthGroups(rows,day,t){
  const picked=rows.filter(e=>e[0]===day)
  picked.sort((a,b)=>(calendarRange(a)?.[0]??Infinity)-(calendarRange(b)?.[0]??Infinity))
  return {picked,others:orderedRows(rows.filter(e=>e[0]!==day),t)}
+}
+
+const merchMinute=60000
+function watchInterval(e){
+ if(e[11]||/^(?:无|取消|已取消|无物贩)$/.test(e[4]))return null
+ const stage=slot(e[0],e[3]),sale=slot(e[0],e[4])
+ const starts=[stage?.[0],sale?.[0]].filter(Number.isFinite)
+ if(!starts.length)return null
+ return [Math.max(at(e[0]),Math.min(...starts)-30*merchMinute),
+   Math.min(at(dayShift(e[0],1))-1,Math.max(...starts)+30*merchMinute)]
+}
+function pollPlan(events,t){
+ const active=events.some(e=>{const win=watchInterval(e);return win&&t>=win[0]&&t<=win[1]})
+ const tick=Math.floor(t/merchMinute)
+ return {active,checkSource:!!active&&tick%3===0,pageMinutes:active?1:10,tick}
 }

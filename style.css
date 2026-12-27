@@ -109,7 +109,7 @@ summary svg:last-child{margin-left:auto}
 details[open] summary svg:last-child{transform:rotate(180deg)}
 details a{display:block;padding:12px 0;border-top:1px solid #dae2f8;font-weight:400;overflow-wrap:anywhere;border-radius:0}
 details small{display:block;margin-bottom:4px;font-size:13px}
-#attention details{background:#fff0e6;color:#a64428;margin:0 0 16px}
+
 footer{color:#697997;font-size:13px;gap:7px 14px;padding:14px 2px;flex-wrap:wrap}
 footer a,footer button{font-size:inherit}
 footer a{min-height:auto}
@@ -326,3 +326,38 @@ a:hover{color:#243fa8}.primary:hover{filter:brightness(.94)}#days button:hover{b
  .briefTimes{gap:5px 10px}.briefTimes span{gap:4px}.briefTimes b{font-size:13px}
  .rowHead .when b{font-size:21px}.open .rowHead .when b{font-size:23px}
 }
+
+
+/* Day-of changes */
+html{scrollbar-width:thin;scrollbar-color:#c9d4f1 transparent}
+.areaNotice{grid-column:1/-1;display:grid;gap:3px;margin:1px 0 11px;background:linear-gradient(112deg,#fff5df,#fff9ef);border:1px solid #f6d8a7;border-radius:14px;padding:11px 13px 8px;line-height:1.4;color:#944209;overflow-wrap:anywhere}
+.areaHeading,.areaBottom,.areaPath,.noticeSource{display:flex;align-items:center;gap:6px}
+.areaHeading{font-size:14px}
+.areaHeading .icon{width:17px;height:17px;stroke-width:2;color:#bf5c10}
+.areaHeading time{font-size:12px;color:#956139;margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.areaBottom{justify-content:space-between}
+.areaPath{font-size:15px;gap:8px;flex-wrap:wrap}
+.areaPath del{color:#896b55;text-decoration-thickness:1.2px}
+.areaPath .icon{color:#bb732f;width:18px}
+.areaPath b{font-size:19px;line-height:1.3;letter-spacing:.02em;color:#a64504}
+.noticeSource{font-size:12px;font-weight:550;color:#985211;background:none;min-height:34px;gap:0;white-space:nowrap}
+.noticeSource .icon{width:14px;height:14px}
+.areaNotice .noticeSource:hover{background:#ffebce!important;color:#924707!important}
+.areaNotice.review{margin:0;gap:1px}
+.review .areaPath{font-size:13px;color:#755326}
+.times .newArea small,.times .newArea svg{color:#a34709;font-weight:650}
+.brief .changedHint{font-size:12px;font-weight:600;color:#a4480c}
+#days button.moved .star{color:#df7b1b}
+#days button.moved[aria-pressed=true] .star{color:#ffda8a}
+
+
+
+.tag.early{color:#6048a5;background:#f2edff}
+.event .memberPair{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}
+.memberPair .tag{white-space:nowrap}
+@media(max-width:365px){.areaNotice{padding:9px 10px 6px}.areaPath{gap:4px;font-size:13px}.areaPath b{font-size:17px}.areaHeading{font-size:13px}.areaHeading time{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){
+ .areaNotice{animation:areaIn .28s ease-out}
+ @keyframes areaIn{from{opacity:.35;transform:translateY(-3px)}to{opacity:1;transform:none}}
+}
+

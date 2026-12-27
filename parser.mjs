@@ -1,3 +1,4 @@
+import {annotate,memberChanges} from './notices.mjs'
 import fs from 'node:fs'
 const SEED=JSON.parse(fs.readFileSync('seed.json','utf8'))
 // The only upstream is the public Sina mirror of this exact Weibo account.
@@ -62,6 +63,8 @@ function rows(text,post){
     check(!g||merch||/待定|待宣|待公布|未定|无|取消|另行|结束后/.test(g),'goods-format')
     const prior=post.id===seedId&&SEED.events.find(e=>e[0]===date&&e[2]===venue)
     const row=[date,name,venue,stage?.[0]||s,merch?.[0]||g||'待公布',merch?.[1]||'',people,field('衣装'),prior?.[8]||0,prior?.[9]||link,prior?.[10]||post.id,status]
+    const extra=memberChanges(block.split('//')[0]).filter(([,mode])=>mode==='early').map(([n])=>n+'前特')
+    if(extra.length)row[6]=[...(absent&&absent!=='无'?[people]:[]),...new Set(extra)].join(' · ')
     result.push(row)
   }
   return result
@@ -91,7 +94,8 @@ function merge(sources,notices){
     else continue
     row[12]=notice.id
   }
-  return [...items.values()].map(i=>i.row).sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]))
+  const merged=[...items.values()]
+  return annotate(merged.map(i=>i.row),notices,new Map(merged.map(i=>[i.row,i.when]))).sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]))
 }
 async function getPage(url){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000)
@@ -104,14 +108,22 @@ async function getPage(url){
   }finally{clearTimeout(timer)}
 }
 const isSchedule=t=>/日程\s*[:：]\s*20\d\d年/.test(t)&&/活动\s*[:：]|演出情报/.test(t)
-async function collect(old,now,get=getPage){
+async function collect(old,now,get=getPage,fast=false){
   const list=listing(await get(feed))
   check(!old?.latest||list[0].when>=old.latest,'older-feed')
   const sources={...old?.sources}
   if(!sources[seedId])sources[seedId]={when:'2026-12-22 13:53',events:SEED.events}
   const cutoff=cn(now-24*day),today=cn(now).slice(0,10)
-  const schedules=list.filter(p=>isSchedule(p.text)&&(p.when>=cutoff||sources[p.id]?.events.some(e=>e[0]>=today))).slice(0,6)
-  const notices=list.filter(p=>p.when>=cn(now-8*day)&&!isSchedule(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,4}出席|暂停演出|恢复演出|演出情报|舞台[:：]|物贩[:：]|本次演出/.test(p.text.split('//')[0])).slice(0,6)
+  const schedules=list.filter(p=>isSchedule(p.text)&&(p.when>=cutoff||sources[p.id]?.events.some(e=>e[0]>=today)))
+    .filter(p=>!fast||!sources[p.id]||sources[p.id].events.some(e=>e[0]===today)).slice(0,8)
+  // Preserve dated bulletins after they leave the footer. A corrected post supersedes the same ID.
+  const history=new Map([...(old?.bulletins||[]),...(old?.notices||[])].filter(p=>!p.text.includes('排期正文暂无法确认')).map(p=>[p.id,p]))
+  for(const p of list){
+    history.delete(p.id)
+    if(!isSchedule(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,5}(?:出席|参加|出演)|前特|前置特典|请假|正常出席|恢复出席|暂停演出|恢复演出|演出情报|舞台[:：]|物[贩販].{0,22}(?:在|移至|转场|换到|变为|改|[:：])|本次演出/.test(p.text.split('//')[0]))history.set(p.id,p)
+  }
+  const bulletins=[...history.values()].sort((a,b)=>b.when.localeCompare(a.when))
+  const notices=bulletins.filter(p=>p.when>=cn(now-8*day)).slice(0,10)
   const issues=[]
   await Promise.all(schedules.map(async p=>{
     try{
@@ -122,8 +134,8 @@ async function collect(old,now,get=getPage){
     }catch(err){issues.push({id:p.id,when:p.when,text:'排期正文暂无法确认，请查看原帖。'})}
   }))
   if(!schedules.length&&!old&&list.some(p=>p.id===seedId))throw Error('source-format')
-  const events=merge(sources,notices)
-  return {sources,events,latest:list[0].when,notices:[...issues,...notices].sort((a,b)=>b.when.localeCompare(a.when)),partial:issues.length>0,read:schedules.length-issues.length}
+  const events=merge(sources,bulletins)
+  return {sources,bulletins,events,latest:list[0].when,notices:[...issues,...notices].sort((a,b)=>b.when.localeCompare(a.when)),partial:issues.length>0,read:schedules.length-issues.length}
 }
 
 export {collect,cn,rows,merge,range,listing,detail,SEED}

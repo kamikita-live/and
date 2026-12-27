@@ -58,7 +58,7 @@ const runtime=fs.readFileSync('runtime.js','utf8')
 const sync=runtime.slice(runtime.indexOf('function labelUpdate'),runtime.indexOf("$('refresh').onclick="))
 for(const [hostname,endpoint] of [['kamikita-live.github.io','./schedule.json'],['example.tcloudbaseapp.com','https://kamikita-live.github.io/and/schedule.json']]){
  const el={refresh:{},updated:{}}
- const ctx={model:data,location:{hostname},offline:false,busy:false,lastRead:0,$:k=>el[k],launchDay:()=>sample[0],
+ const ctx={Date:class extends Date {static now(){return Date.parse("2026-12-28T00:00:00Z")}},model:data,location:{hostname},offline:false,busy:false,lastRead:0,$:k=>el[k],launchDay:()=>sample[0],
   AbortController,setTimeout,clearTimeout,fetch:async(url,opts)=>{
     assert.equal(url,endpoint);assert.equal(opts.credentials,'omit')
     return {ok:true,text:async()=>JSON.stringify(fresh)}

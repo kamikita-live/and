@@ -138,9 +138,30 @@ const dayWord=(d,t)=>'周'+week(d)+(d===cnDay(t)?' · 今天':d===dayShift(cnDay
 const eventKey=e=>JSON.stringify([e[0],e[1],e[2],e[3],e[10]])
 const showTime=s=>s.replace(/(\d)-(\d)/,'$1–$2')
 const motion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'
+icons.alert='M11 3.5 2.7 18a1.8 1.8 0 0 0 1.6 2.7h15.4a1.8 1.8 0 0 0 1.6-2.7L13 3.5a1.15 1.15 0 0 0-2 0ZM12 9v5m0 3v.2'
+icons.move='M4 12h16m-6-6 6 6-6 6'
+const printArea=s=>s.replace(/(走廊|场外|外部)([A-Za-z0-9])/g,'$1 $2')
+function areaBanner(p,n,confirmed){
+ const el=node(p,'div','','areaNotice'+(confirmed?'':' review'))
+ const top=node(el,'div','','areaHeading')
+ top.append(ico('alert'))
+ node(top,'strong',confirmed?'物贩区域已变更':'物贩位置待核实')
+ node(top,'time',n.when.slice(11,16)+' 公告')
+ const bottom=node(el,'div','','areaBottom')
+ const line=node(bottom,'div','','areaPath')
+ if(confirmed){
+  if(n.from)node(line,'del',printArea(n.from))
+  line.append(ico('move'))
+  node(line,'b',printArea(n.to))
+ }else node(line,'span','请以现场指引为准')
+ const source=link(bottom,'原帖',postLink(n.id))
+ source.className='noticeSource'
+ source.append(ico('right'))
+}
 function renderEvent(e,p){
  const [day,title,venue,stage,goods,stall,people,outfit,pic,url,post,status,change]=e
  const key=eventKey(e),open=expanded.has(key)
+ const meta=e[13],move=meta?.area?.to?meta.area:null
  const card=node(p,'article','','paper event'+(open?' open':'')+(day===selected?' chosen':''))
  card.dataset.date=day;card.setAttribute('aria-label',dateLabel(day)+' '+title)
  const head=btn(card,'','rowHead',()=>{
@@ -162,6 +183,7 @@ function renderEvent(e,p){
  const compact=node(head,'span','','brief')
  node(compact,'b',title)
  node(compact,'small',venue).prepend(ico('pin'))
+ if(move)node(compact,'span','物贩改至'+printArea(move.to),'changedHint')
  const briefTimes=node(head,'span','','briefTimes')
  if(!status){
   for(const [label,s] of [['舞台',stage],['物贩',goods]]){
@@ -176,7 +198,11 @@ function renderEvent(e,p){
  node(info,'h3',title);node(info,'p',venue,'venue').prepend(ico('pin'))
  if(people||outfit){
   const tags=node(info,'div','','tags')
-  if(people)node(tags,'span',people,'tag'+(people.includes('缺席')?' warn':'')).prepend(ico('people'))
+  if(meta?.absent?.length||meta?.early?.length){
+   const pair=node(tags,'div','','memberPair')
+   for(const n of meta.absent)node(pair,'span',n+'缺席','tag warn').prepend(ico('people'))
+   for(const n of meta.early)node(pair,'span',n+'前特','tag early').prepend(ico('time'))
+  }else if(people)node(tags,'span',people,'tag'+(people.includes('缺席')?' warn':'')).prepend(ico('people'))
   if(outfit)node(tags,'span',outfit,'tag pink').prepend(ico('look'))
  }
  if(pic){
@@ -185,9 +211,11 @@ function renderEvent(e,p){
   img.onerror=()=>{img.onerror=null;img.src=pic+'.jpg'}
   node(button,'span').append(ico('zoom'))
  }
+ if(move)areaBanner(card,move,true)
  const hours=node(card,'div','','times')
- for(const [label,s,icon] of [['舞台',stage,'stage'],['物贩'+(stall?' · '+stall:''),goods,'goods']]){
+ for(const [label,s,icon] of [['舞台',stage,'stage'],['物贩'+(stall?' · '+printArea(stall):''),goods,'goods']]){
   const col=node(hours,'div')
+  if(move&&icon==='goods')col.classList.add('newArea')
   node(col,'small',(status?'原':'')+label).prepend(ico(icon))
   node(col,'b',showTime(s))
  }
@@ -246,6 +274,7 @@ function displayMonth(){
    const cls=[!d.startsWith(month)?'other':'',d===cnDay(now())?'today':'',active?'has':shows.length?'warn':''].join(' ')
    const b=btn(days,String(Number(d.slice(8))),cls,()=>choose(d,true),null,d+' 周'+week(d)+(shows.length?' · '+shows.length+' 场':''))
    b.dataset.date=d
+   if(shows.some(e=>e[13]?.area?.to))b.classList.add('moved')
    if(d===cnDay(now()))b.setAttribute('aria-current','date')
    if(shows.length)node(b,'span',active?'✦':'!','star').setAttribute('aria-hidden','true')
  }
@@ -310,12 +339,12 @@ toCalendar.onclick=()=>{
 }
 function notices(){
  const expanded=document.querySelector('details')?.open
- $('news').replaceChildren();$('attention').replaceChildren()
+ $('news').replaceChildren()
  if(!model.notices.length)return
  const warn=model.notices.some(p=>/取消|延期|调整|改期|变更|无法确认|暂停演出/.test(p.text)||(/缺席|无法.{0,4}出席/.test(p.text)&&p.when.slice(0,10)>=dayShift(cnDay(now()),-1)))
- const group=node($(warn?'attention':'news'),'details')
- group.open=expanded??warn
- const s=node(group,'summary',(warn?'请核对演出公告':'官博动态')+' · '+model.notices.length)
+ const group=node($('news'),'details')
+ group.open=expanded??false
+ const s=node(group,'summary',(warn?'演出公告':'官博动态')+' · '+model.notices.length)
  s.prepend(ico('news'));s.append(ico('down'))
  for(const post of model.notices){
   const a=link(group,'',postLink(post.id));node(a,'small',post.when+' · 查看原帖 ↗')
