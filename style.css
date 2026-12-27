@@ -123,7 +123,6 @@ html:has(dialog[open]){overflow:hidden}
 #dialogBody{display:grid;gap:14px;padding:18px 20px 22px;min-width:0}
 #dialogBody>*{min-width:0}
 #dialogBody p{color:var(--muted);font-size:14px}
-#dialogBody select{width:100%;padding:9px 12px;background:#f1f5ff;color:#2c488c;border-radius:10px}
 
 dialog.photo{width:auto}
 dialog.photo #dialogBody{padding:0}
@@ -227,7 +226,10 @@ a:hover{color:#243fa8}.primary:hover{filter:brightness(.94)}#days button:hover{b
 .open .times b{overflow-wrap:normal}
 #returnMonth{font-size:14px;gap:4px;color:#4d65a5;margin:14px auto 2px;padding:4px 12px}
 .altShare{color:var(--blue);background:var(--soft);min-height:42px}
-#dialogBody .privacy{font-size:13px;color:#657492}
+.calendarSheet #dialogBody{gap:11px}
+.calendarSheet #dialogBody h3{overflow-wrap:anywhere}
+.calendarSheet #dialogBody textarea{font:inherit;font-size:16px;padding:10px;width:100%;border:1px solid var(--line);border-radius:12px;resize:vertical;color:var(--ink)}
+.calendarSheet #dialogBody button{min-height:45px;border-radius:14px}
 @media(hover:hover){
  .event:not(.open):hover{border-color:#bacbf9}
  .rowHead:hover>.icon{color:var(--blue)}

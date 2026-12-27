@@ -11,8 +11,7 @@ const icons={
  people:'M12 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 20v-1a6 5 0 0 1 12 0v1M16 5a3.5 3.5 0 0 1 0 7m1 3q5 0 5 5',
  look:'M9 3a3 3 0 0 0 6 0l7 4-3 5-2-1v10H7V11l-2 1-3-5Z',
  zoom:'M4 10V4h6m4 0h6v6M4 14v6h6m4 0h6v-6',copy:'M9 8h12v13H9zM15 5V3H3v13h3',
- news:'M3 10v5h5l11 5V4L8 10ZM8 10v5l2 6H6l-2-6M22 10v4',
- save:'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4'
+ news:'M3 10v5h5l11 5V4L8 10ZM8 10v5l2 6H6l-2-6M22 10v4'
 }
 const $=id=>document.getElementById(id)
 const node=(p,type,text='',cls='')=>{const a=document.createElement(type);a.className=cls;a.textContent=text;p?.append(a);return a}
@@ -45,10 +44,6 @@ function msg(text){clearTimeout(toastTimer);$('toast').textContent=text;toastTim
 async function clip(s){
  try{await navigator.clipboard.writeText(s);msg('已复制')}catch{prompt('请长按复制',s)}
 }
-function download(blob,name){
- const a=node(document.body,'a');a.download=name;a.href=URL.createObjectURL(blob);a.hidden=true
- a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),80000)
-}
 function modal(title,cls=''){
  const d=$('modal');d.className=cls;$('dialogTitle').textContent=title
  const el=$('dialogBody');el.replaceChildren()
@@ -68,21 +63,48 @@ function photo(e){
  full.src=e[8]+'.jpg'
 }
 function calendarSheet(e){
- const p=modal('加入日历'),r=calendarRange(e)
- if(!r)return
+ if(!calendarRange(e))return
+ const p=modal('加入日历','calendarSheet')
  node(p,'h3',e[1]);node(p,'p',e[0]+'  周'+week(e[0])+' · '+e[2])
  const summary=node(p,'div','','notice')
  node(summary,'span','舞台　'+showTime(e[3]))
  node(summary,'span','物贩　'+showTime(e[4])+(e[5]?' · '+e[5]:''))
- const label=node(p,'label','提醒时间'),sel=node(p,'select');label.htmlFor=sel.id='alarm'
- const passed=r[0]<=now()
- for(const [t,v] of [['提前 1 小时',60],['提前 1 天',1440],['不提醒',0]]){
-  const opt=node(sel,'option',t);opt.value=v;opt.disabled=v>0&&r[0]-v*60000<=now()
- }
- sel.value=sel.options[0].disabled?'0':'60'
- node(p,'p',passed?'本场已开始或已结束，可以导入作观演记录。':'用手机日历打开 .ics 文件并确认导入。改期后请重新核对。')
- node(p,'p','网页无需日历权限。导入和提醒由你的日历应用管理。','privacy')
- btn(p,'下载日历文件','primary',()=>{download(new Blob([ics(e,Number(sel.value))],{type:'text/calendar;charset=utf-8'}),'And-'+e[0]+'-'+cnStamp(r[0]).slice(11,16).replace(':','')+'.ics');$('modal').close()},'save')
+ const ua=navigator.userAgent
+ const ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)
+ const platform=/Android/i.test(ua)?'android':ios?'ios':'other'
+ const url=nativeCalendar(e,platform,location.origin+location.pathname+'#copy-schedule')
+ const text=calendarText(e)
+ const copy=btn(p,'复制日程',url?'altShare':'primary',async()=>{
+  try{
+   await navigator.clipboard.writeText(text)
+   copy.replaceChildren(ico('copy'),'已复制')
+  }catch{
+   if(!p.querySelector('textarea')){
+    const box=node(p,'textarea')
+    box.readOnly=true;box.setAttribute('aria-label','长按复制日程')
+    box.value=text;box.rows=6;box.focus();box.select()
+   }
+   copy.replaceChildren(ico('copy'),'请长按复制')
+  }
+ },'copy')
+ if(!url)return
+ const launch=btn(p,ios?'复制并打开日历':'打开手机日历','primary',async()=>{
+  const fallback=()=>{
+   if(!launch.isConnected||document.hidden||!$('modal').open)return
+   if(location.hash==='#copy-schedule')history.replaceState(null,'',location.pathname+location.search)
+   launch.replaceChildren(ico('cal'),'再次打开日历')
+   launch.className='altShare';copy.className='primary'
+   copy.focus({preventScroll:true})
+  }
+  if(ios){
+   try{await navigator.clipboard.writeText(text)}
+   catch{copy.click();return}
+   if(!launch.isConnected||!$('modal').open)return
+  }
+  try{location.assign(url)}catch{fallback();return}
+  setTimeout(fallback,1900)
+ },'cal')
+ p.insertBefore(launch,copy)
 }
 const dayWord=(d,t)=>'周'+week(d)+(d===cnDay(t)?' · 今天':d===dayShift(cnDay(t),1)?' · 明天':'')
 const eventKey=e=>JSON.stringify([e[0],e[1],e[2],e[3],e[10]])

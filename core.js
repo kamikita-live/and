@@ -53,30 +53,31 @@ function calendarRange(e){
  if(!ranges.length)return null
  return [Math.min(...ranges.map(x=>x[0])),Math.max(...ranges.map(x=>x[1]))]
 }
-const utcTime=t=>new Date(t).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
-const escapeIcs=s=>s.replace(/\\/g,'\\\\').replace(/\r\n|[\r\n]/g,'\\n').replace(/([;,])/g,'\\$1')
-function fold(line){
- const enc=new TextEncoder()
- let part='',bytes=0
- for(const ch of line){
-   const n=enc.encode(ch).length
-   if(bytes+n>75){part+='\r\n ';bytes=1}
-   part+=ch;bytes+=n
- }
- return part
-}
 function copySummary(e){
  return ['And& · '+e[0]+' 周'+week(e[0]),e[1],e[11],e[2],...(e[11]?[]:['舞台 '+e[3],'物贩 '+e[4]+(e[5]?' · '+e[5]:''),e[6],e[7]]),postLink(e[12]||e[10])].filter(Boolean).join('\n')
 }
-function ics(e,alarm,t=Date.now()){
+function calendarText(e){
  const range=calendarRange(e)
- if(!range)throw Error('待确认场次无法导出')
+ if(!range)return ''
+ const time=t=>cnStamp(t).slice(11,16)
+ const date=e[0].slice(0,4)+'年'+dateLabel(e[0])
+ return [date+' '+time(range[0])+'-'+time(range[1])+' And& · '+e[1],
+   '地点　'+e[2],'舞台　'+e[3],'物贩　'+e[4]+(e[5]?' · '+e[5]:''),e[6],e[7],postLink(e[10])].filter(Boolean).join('\n')
+}
+function nativeCalendar(e,platform,fallback){
+ const range=calendarRange(e)
+ if(!range)return ''
  const [start,end]=range
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//And Live//Schedule CN//ZH','CALSCALE:GREGORIAN','BEGIN:VEVENT',
- 'UID:'+e[10]+'-'+utcTime(start)+'@and-live.calendar','DTSTAMP:'+utcTime(t),'DTSTART:'+utcTime(start),'DTEND:'+utcTime(end),
- 'SUMMARY:'+escapeIcs('And& · '+e[1]),'LOCATION:'+escapeIcs(e[2]),'DESCRIPTION:'+escapeIcs(copySummary(e)),'URL:'+postLink(e[10])]
- if([60,1440].includes(alarm))lines.push('BEGIN:VALARM','TRIGGER:'+(alarm===60?'-PT1H':'-P1D'),'ACTION:DISPLAY','DESCRIPTION:'+escapeIcs('And& · '+e[1]),'END:VALARM')
- return lines.concat('END:VEVENT','END:VCALENDAR','').map(fold).join('\r\n')
+ // calshow navigates to a date only. The user pastes the copied schedule.
+ if(platform==='ios')return 'calshow:'+Math.floor((start-Date.UTC(2001,0,1))/1000)
+ if(platform!=='android')return ''
+ const param=s=>encodeURIComponent(s)
+ return ['intent://com.android.calendar/events#Intent','scheme=content',
+  'action=android.intent.action.INSERT','type=vnd.android.cursor.dir/event',
+  'l.beginTime='+start,'l.endTime='+end,'B.allDay=false',
+  'S.title='+param('And& · '+e[1]),'S.eventLocation='+param(e[2]),
+  'S.description='+param(calendarText(e)),
+  'S.browser_fallback_url='+param(fallback),'end'].join(';')
 }
 // Today's live shows and upcoming dates first. Completed shows run newest first.
 function orderedRows(rows,t){
