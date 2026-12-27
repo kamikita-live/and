@@ -16,14 +16,14 @@ export function memberChanges(text){
   if(!members.length)continue
   const cleanClause=clause.replace(/@[\w\u4e00-\u9fff]+/g,'')
   if(/可能|预计|待定|不确定|如有|是否/.test(cleanClause))continue
-  const re=/(?:取消前特|不再前特|无前特|恢复出席|恢复出演|正常出席|不缺席|不再缺席|不进行前特|无法.{0,5}(?:出席|参加|出演|到场)|不(?:出席|参加|出演)|缺席|请假|前特(?:典)?|前置特典)/g
+  const re=/(?:取消前特|不再前特|无前特|恢复出席|恢复出演|正常出席|不缺席|不再缺席|不进行前特|无法.{0,5}(?:出席|参加|出演|到场)|不(?:出席|参加|出演)|缺席|请假|前特(?:典)?|前置特典|(?:演出|舞台)前物贩)/g
   const matches=[...cleanClause.matchAll(re)]
   if(!matches.length)continue
   for(const [i,m] of matches.entries()){
    const segment=cleanClause.slice(i?matches[i-1].index+matches[i-1][0].length:0,m.index)
    const who=matches.length===1?members:members.filter(n=>segment.includes(n))
    if(!who.length||/未$|不会$|不$/.test(segment))continue
-   const mode=/取消前特|不再前特|无前特|不进行前特/.test(m[0])?'noEarly':/恢复|正常|不缺席|不再缺席/.test(m[0])?'present':/前特|前置/.test(m[0])?'early':'absent'
+   const mode=/取消前特|不再前特|无前特|不进行前特/.test(m[0])?'noEarly':/恢复|正常|不缺席|不再缺席/.test(m[0])?'present':/前特|前置|前物贩/.test(m[0])?'early':'absent'
    if(mode==='absent'&&/仅物贩|仅缺席物贩|只缺席物贩|物贩缺席|仅缺席特典/.test(clause))continue
    for(const name of who)changes.push([name,mode])
   }
@@ -60,8 +60,10 @@ function onDay(post,text,events){
  return possible.length===1?possible[0]:undefined
 }
 export function areaChange(text,old){
- const t=text.replace(/物販/g,'物贩')
- if(!/物贩/.test(t)||/未变更|未调整|无需调整|不变更|不调整|没有变更|并未调整|地点不变|区域不变/.test(t))return
+ const t=text.normalize('NFKC').replace(/物販/g,'物贩')
+  .replace(/(物贩(?:区域|地点|区|位置|场所)?)(?:变更|调整|转场)?[: ]*([^,。;!:\n]{1,15}?)\s*(?:→|->|=>)\s*/,'$1由$2调整至')
+  .replace(/(物贩(?:区域|地点|区|位置|场所)?)(?:转场|调整|变更):\s*(?=[A-Za-z0-9\u4e00-\u9fa5])/,'$1改至')
+ if(!/物贩/.test(t)||/物贩(?:时间)?改为(?:终演后|演后|演出结束后)/.test(t)||/未变更|未调整|无需调整|不变更|不调整|没有变更|并未调整|地点不变|区域不变/.test(t))return
  if(!/调整|转场|改到|改为|改至|移至|更改|变更|换到|变为|改在|物贩(?:区域|地点|场所|位置|即将开始|区)?[ ,:]*在/.test(t))return
  if(/可能|预计|暂定|另行|恢复|待定|取消|作废|或将|部分成员|个人物贩|疑似|以现场为准|或在/.test(t))return {review:true}
  if((t.match(/调整至|调整到|调整为|变更至|变更为|移至|转场到|转场至|改至|改为|改到/g)||[]).length>1)return {review:true}
@@ -77,7 +79,7 @@ export function annotate(events,notices,versions=new Map()){
  const flags=new Map()
  for(const e of events){
   const map=new Map()
-  if(/缺席|前特|前置特典/.test(e[6]))for(const [n,kind] of memberChanges(e[6]))map.set(n,kind)
+  if(/缺席|前特|前置特典|前物贩/.test(e[6]))for(const [n,kind] of memberChanges(e[6]))map.set(n,kind)
   flags.set(e,map)
  }
  for(const post of [...notices].sort((a,b)=>a.when.localeCompare(b.when))){

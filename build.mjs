@@ -1,9 +1,12 @@
+import {archive,withHistory} from './parser.mjs'
 import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 const read=p=>fs.readFileSync(p,'utf8')
 const raw=JSON.parse(read('state.json'))
+raw.events=withHistory(raw.sources,raw.bulletins||raw.notices)
 const data=Object.fromEntries(['events','latest','notices','partial','read','checked','attempted','issue'].map(k=>[k,raw[k]]))
+data.archiveNotes=archive.notes
 const valid=vm.runInNewContext(read('core.js')+'\nvalidSnapshot')
 assert.ok(valid(data),'Invalid calendar snapshot')
 const json=JSON.stringify(data).replaceAll('<','\\u003c')

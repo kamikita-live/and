@@ -361,3 +361,36 @@ html{scrollbar-width:thin;scrollbar-color:#c9d4f1 transparent}
  @keyframes areaIn{from{opacity:.35;transform:translateY(-3px)}to{opacity:1;transform:none}}
 }
 
+
+#month{display:inline-flex;justify-content:start;gap:0;align-items:center;padding:0 2px;color:var(--ink);white-space:nowrap}
+#month:after{content:"";width:.29em;height:.29em;border-right:1.8px solid #5167a0;border-bottom:1.8px solid #5167a0;transform:translateY(-.08em) rotate(45deg);margin:0 .23em 0 .2em}
+.archiveSheet #dialogBody{gap:21px}
+.archiveSheet section{display:grid;gap:10px;min-width:0}
+.archiveSheet h3{color:var(--ink);font-size:16px;margin:0}
+.archiveSheet h4{color:var(--muted);font-size:13px;font-weight:550;margin:0 0 7px}
+.pastLabel,.noDates,.futureEvent{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.futureEvent,.noDates{padding:9px 12px;background:#f1f5ff;border-radius:13px;color:#475e93;font-size:14px;text-align:left}
+.futureEvent{width:100%;padding-block:12px;justify-content:start;gap:12px}
+.futureEvent b{white-space:nowrap;color:var(--blue);font-size:13px}
+.futureEvent span{overflow-wrap:anywhere;font-weight:600}
+.futureEvent svg{margin-left:auto}
+.noDates button,.debut{color:var(--blue);font-size:13px;gap:4px;min-height:32px}
+.debut{border-radius:18px;background:#edf2ff;padding:0 12px}
+.debut svg,.noDates svg{width:15px;height:15px}
+.monthGrid{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.monthGrid button{display:grid;place-items:center;align-content:center;min-height:65px;border:1px solid var(--line);gap:2px;padding:6px 0;background:#f7f9ff}
+.monthGrid b{font-size:16px}
+.monthGrid small{font-size:12px;font-weight:500;color:#697da4}
+.monthGrid [aria-pressed=true]{background:#405bca;color:#fff;border-color:#405bca}
+.monthGrid [aria-pressed=true] small{color:#f1f5ff}
+.extraNotes{margin:0;background:none;border-top:1px solid var(--line);border-radius:0;padding:8px 0 0}
+.extraNotes summary{display:flex;align-items:center;justify-content:space-between;padding:3px 0;font-size:13px;color:#667699}
+.extraNotes a{display:grid;text-align:left;justify-content:start;font-size:13px;gap:2px;white-space:normal;padding:8px 0}
+.extraNotes a small{font-size:12px;color:var(--muted)}
+.times.oneTime{grid-template-columns:1fr}
+.times .longPlace small{overflow-wrap:anywhere}
+.times .longPlace svg{flex:none}
+@media(max-width:355px){.count em{display:none}#month{padding:0}#month:after{margin-left:.08em;margin-right:.16em}.archiveSheet #dialogBody{padding-inline:14px}.monthGrid{gap:6px}}
+
+.times .stallLine{margin-top:3px;font-size:13px;line-height:1.4;text-wrap:balance}
+@media(max-width:520px){.actions>div.hasThree{width:100%;justify-content:space-between;gap:4px}.actions>div.hasThree a{font-size:13px}.actions .hasThree a svg{display:inline-block;width:13px}}

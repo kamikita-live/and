@@ -45,3 +45,28 @@ assert.equal(calls[1]-calls[0],180000)
 assert.equal(calls.at(-1),time('14:49'))
 assert.equal(sends,1)
 console.log('Notices, attendance, deduplication, three-minute window OK')
+
+import {withHistory,shortSchedule} from './parser.mjs'
+import vm from 'node:vm'
+import fs from 'node:fs'
+const example=shortSchedule({...post,text:'本次演出1/1（周五）于示例场馆，15:30-15:50🎈物贩16:10-17:40（场外A）'})
+assert.equal(example.events[0][0],'2027-01-01')
+assert.equal(example.events[0][5],'场外A')
+assert.equal(shortSchedule({...post,text:'本次演出1/1（周五）15:30-15:50'}),undefined)
+assert.equal(apply('物贩区域变更：走廊A→走廊C')[5],'走廊C')
+assert.equal(apply('今日冷冷演出前物贩')[6],'冷冷前特')
+assert.equal(apply('今日布谷缺席，冷冷前特')[6],'布谷缺席 · 冷冷前特')
+const restored=withHistory({},[])
+assert.equal(restored[0][0],'2026-09-27')
+assert.equal(restored.find(e=>e[0]==='2026-10-25')[6],'布谷前特')
+assert.equal(restored.find(e=>e[0]==='2026-10-30')[4],'终演后')
+const index=vm.runInNewContext(fs.readFileSync('core.js','utf8')+'\n;indexOfShows')
+const nav=index([...restored,...example.events,merge(base,[notice])[0]],time('12:00'))
+assert.equal(nav.first,'2026-09-27')
+assert.equal(nav.future.length,1)
+assert.equal(nav.future[0][0],'2027-01-01')
+assert.equal(nav.months.find(([m])=>m==='2026-10')[1],5)
+assert.equal(nav.months.find(([m])=>m==='2026-11')[1],8)
+const matching={when:'2026-12-22 15:00',events:[example.events[0].map((v,i)=>i===1?'具体活动名':v)]}
+assert.equal(withHistory({a:example,b:matching},[]).filter(e=>e[0]==='2027-01-01').length,1)
+console.log('Verified archive, future previews, rollover, and short posts OK')

@@ -1,5 +1,6 @@
 import {annotate,memberChanges} from './notices.mjs'
 import fs from 'node:fs'
+const archive=JSON.parse(fs.readFileSync('archive.json','utf8'))
 const SEED=JSON.parse(fs.readFileSync('seed.json','utf8'))
 // The only upstream is the public Sina mirror of this exact Weibo account.
 // No user-supplied URL, profile, event, credentials or headers are accepted.
@@ -56,13 +57,15 @@ function rows(text,post){
     const name=event.replace(/https?:\/\/\S+/g,'').trim()||'活动名称待公布'
     const venue=field('地点'),s=field('舞台'),g=field('物贩')
     const stage=range(s), merch=range(g)
+    const merchOnly=!s&&!!g&&(merch||/^([01]?\d|2[0-3])[:：][0-5]\d开始$/.test(g))
     const absent=field('缺席成员'), present=field('出席成员')
     const people=absent&&absent!=='无'?absent+' 缺席':present==='全员'?'全员出席':present?'出席 · '+present:''
     const status=/演出取消|取消演出/.test(name)||/^(?:已)?取消/.test(s)?'已取消':/延期|改期待定/.test(s)?'已延期':''
-    check(venue&&s&&(stage||status||/待定|待宣|待公布|未定/.test(s)),'stage-format')
-    check(!g||merch||/待定|待宣|待公布|未定|无|取消|另行|结束后/.test(g),'goods-format')
+    check(venue&&(merchOnly||s)&&(merchOnly||stage||status||/待定|待宣|待公布|未定/.test(s)),'stage-format')
+    check(!g||merchOnly||merch||/待定|待宣|待公布|未定|无|取消|另行|结束后/.test(g),'goods-format')
     const prior=post.id===seedId&&SEED.events.find(e=>e[0]===date&&e[2]===venue)
-    const row=[date,name,venue,stage?.[0]||s,merch?.[0]||g||'待公布',merch?.[1]||'',people,field('衣装'),prior?.[8]||0,prior?.[9]||link,prior?.[10]||post.id,status]
+    const row=[date,name,venue,stage?.[0]||s||"未注明",merch?.[0]||g||'待公布',merch?.[1]||'',people,field('衣装')||field('特典衣装')||field('舞台衣装'),prior?.[8]||0,prior?.[9]||link,prior?.[10]||post.id,status]
+    if(merchOnly)row[14]='物贩'
     const extra=memberChanges(block.split('//')[0]).filter(([,mode])=>mode==='early').map(([n])=>n+'前特')
     if(extra.length)row[6]=[...(absent&&absent!=='无'?[people]:[]),...new Set(extra)].join(' · ')
     result.push(row)
@@ -97,6 +100,43 @@ function merge(sources,notices){
   const merged=[...items.values()]
   return annotate(merged.map(i=>i.row),notices,new Map(merged.map(i=>[i.row,i.when]))).sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]))
 }
+// Plain-text announcements need an explicit month, day, venue and stage interval.
+// Keep these as fallbacks. A matching weekly timetable has priority.
+function shortSchedule(p){
+ const text=p.text.split('//')[0].normalize('NFKC')
+ if(/取消|延期|改期|待定|暂定|回顾|结束了/.test(text))return
+ const m=text.match(/本次演出\s*(\d{1,2})[/.月](\d{1,2})(?:日|号)?(?:\s*\(周[一二三四五六日天]\))?\s*于\s*([^,。\n]{2,50})[, ]+\s*(\d{1,2}:\d{2}[-~至—]\d{1,2}:\d{2})/)
+ if(!m||[...text.matchAll(/本次演出/g)].length!==1)return
+ const y=Number(p.when.slice(0,4))
+ const date=[y,y+1].map(yr=>yr+'-'+m[1].padStart(2,'0')+'-'+m[2].padStart(2,'0')).find(d=>Date.parse(d)>=Date.parse(p.when.slice(0,10))&&Date.parse(d)-Date.parse(p.when.slice(0,10))<80*day)
+ const stage=range(m[4])
+ if(!date||new Date(date).toISOString().slice(0,10)!==date||!stage)return
+ const goods=text.match(/物贩\s*:?\s*(\d{1,2}:\d{2}[-~至—]\d{1,2}:\d{2})(\([^()\n]{1,25}\))?/)
+ const merch=goods&&range(goods[1]+(goods[2]||''))
+ return {when:p.when,brief:true,events:[[date,'And& 演出',m[3].trim(),stage[0],merch?.[0]||'待公布',merch?.[1]||'','','',0,'',p.id,'']]}
+}
+// The historical sources are verified once, not downloaded on each refresh.
+// Match corrections by post AND date. A later official revision always wins.
+function withHistory(sources,bulletins){
+  const all={...archive.sources,...sources}
+  for(const [id,dates] of Object.entries(archive.updates)){
+    if(!all[id])continue
+    const events=all[id].events.map(e=>{
+      const patch=dates[e[0]]
+      if(!patch||e[11]||!Object.entries(patch.was).every(([i,value])=>e[i]===value))return e
+      return Object.assign([...e],patch.set)
+    })
+    all[id]={...all[id],events}
+  }
+  const detailed=Object.values(all).filter(p=>!p.brief).flatMap(p=>p.events)
+  for(const [id,p] of Object.entries(all)){
+    if(!p.brief)continue
+    const e=p.events[0]
+    if(detailed.some(d=>d[0]===e[0]&&(e[3]===d[3]||e[2]===d[2])))delete all[id]
+  }
+  const posts=new Map([...archive.bulletins,...bulletins].map(p=>[p.id,p]))
+  return merge(all,[...posts.values()].sort((a,b)=>b.when.localeCompare(a.when)))
+}
 async function getPage(url){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),16000)
   try{
@@ -120,7 +160,11 @@ async function collect(old,now,get=getPage,fast=false){
   const history=new Map([...(old?.bulletins||[]),...(old?.notices||[])].filter(p=>!p.text.includes('排期正文暂无法确认')).map(p=>[p.id,p]))
   for(const p of list){
     history.delete(p.id)
-    if(!isSchedule(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,5}(?:出席|参加|出演)|前特|前置特典|请假|正常出席|恢复出席|暂停演出|恢复演出|演出情报|舞台[:：]|物[贩販].{0,22}(?:在|移至|转场|换到|变为|改|[:：])|本次演出/.test(p.text.split('//')[0]))history.set(p.id,p)
+    if(p.when>=cutoff&&!archive.sources[p.id]&&!isSchedule(p.text)&&/本次演出/.test(p.text)){
+      const brief=shortSchedule(p)
+      if(brief&&(!sources[p.id]||sources[p.id].brief))sources[p.id]=brief
+    }
+    if(!isSchedule(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,5}(?:出席|参加|出演)|前特|前置特典|演出前物贩|舞台前物贩|请假|正常出席|恢复出席|暂停演出|恢复演出|演出情报|舞台[:：]|物[贩販].{0,22}(?:在|移至|转场|换到|变为|改|[:：])|本次演出/.test(p.text.split('//')[0]))history.set(p.id,p)
   }
   const bulletins=[...history.values()].sort((a,b)=>b.when.localeCompare(a.when))
   const notices=bulletins.filter(p=>p.when>=cn(now-8*day)).slice(0,10)
@@ -134,9 +178,9 @@ async function collect(old,now,get=getPage,fast=false){
     }catch(err){issues.push({id:p.id,when:p.when,text:'排期正文暂无法确认，请查看原帖。'})}
   }))
   if(!schedules.length&&!old&&list.some(p=>p.id===seedId))throw Error('source-format')
-  const events=merge(sources,bulletins)
+  const events=withHistory(sources,bulletins)
   return {sources,bulletins,events,latest:list[0].when,notices:[...issues,...notices].sort((a,b)=>b.when.localeCompare(a.when)),partial:issues.length>0,read:schedules.length-issues.length}
 }
 
-export {collect,cn,rows,merge,range,listing,detail,SEED}
+export {shortSchedule,archive,withHistory,collect,cn,rows,merge,range,listing,detail,SEED}
 

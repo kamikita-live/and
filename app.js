@@ -161,6 +161,8 @@ function areaBanner(p,n,confirmed){
 function renderEvent(e,p){
  const [day,title,venue,stage,goods,stall,people,outfit,pic,url,post,status,change]=e
  const key=eventKey(e),open=expanded.has(key)
+ const type=e[14],stageName=type==='活动'?'活动':'舞台'
+ const slots=[...(type==='物贩'?[]:[[stageName,stage,'stage']]),...(type==='活动'?[]:[['物贩',goods,'goods']])]
  const meta=e[13],move=meta?.area?.to?meta.area:null
  const card=node(p,'article','','paper event'+(open?' open':'')+(day===selected?' chosen':''))
  card.dataset.date=day;card.setAttribute('aria-label',dateLabel(day)+' '+title)
@@ -186,7 +188,7 @@ function renderEvent(e,p){
  if(move)node(compact,'span','物贩改至'+printArea(move.to),'changedHint')
  const briefTimes=node(head,'span','','briefTimes')
  if(!status){
-  for(const [label,s] of [['舞台',stage],['物贩',goods]]){
+  for(const [label,s] of slots){
    const a=node(briefTimes,'span');node(a,'small',label);node(a,'b',showTime(s))
   }
  }
@@ -196,8 +198,9 @@ function renderEvent(e,p){
  if(!open)return
  const content=node(card,'div','','eventrow'),info=node(content,'div','','info')
  node(info,'h3',title);node(info,'p',venue,'venue').prepend(ico('pin'))
- if(people||outfit){
+ if(people||outfit||type==='初披露'){
   const tags=node(info,'div','','tags')
+  if(type==='初披露')node(tags,'span','初披露','tag early')
   if(meta?.absent?.length||meta?.early?.length){
    const pair=node(tags,'div','','memberPair')
    for(const n of meta.absent)node(pair,'span',n+'缺席','tag warn').prepend(ico('people'))
@@ -213,16 +216,23 @@ function renderEvent(e,p){
  }
  if(move)areaBanner(card,move,true)
  const hours=node(card,'div','','times')
- for(const [label,s,icon] of [['舞台',stage,'stage'],['物贩'+(stall?' · '+printArea(stall):''),goods,'goods']]){
+ if(slots.length===1)hours.classList.add('oneTime')
+ for(const [title,s,icon] of slots){
+  const showPlace=icon==='goods'&&stall.length>5
+  const label=title+(icon==='goods'&&stall&&!showPlace?' · '+printArea(stall):'')
   const col=node(hours,'div')
   if(move&&icon==='goods')col.classList.add('newArea')
+  if(showPlace)col.classList.add('longPlace')
   node(col,'small',(status?'原':'')+label).prepend(ico(icon))
   node(col,'b',showTime(s))
+  if(showPlace)node(col,'small',printArea(stall),'stallLine')
  }
  const actions=node(card,'div','','actions'),links=node(actions,'div')
  link(links,'排期原帖',postLink(post),true)
- if(change)link(links,'变更公告',postLink(change),true)
- else if(url)link(links,'活动详情',url,true)
+ if(change)link(links,status?'变更公告':'补充原帖',postLink(change),true)
+ else if(meta?.membersPost&&meta.membersPost!==post)link(links,'成员公告',postLink(meta.membersPost),true)
+ if(url&&!status)link(links,'活动详情',url,true)
+ if(links.childElementCount>2)links.classList.add('hasThree')
  const tools=node(actions,'div','','tools')
  calendarActions(tools,e)
 }
@@ -278,6 +288,7 @@ function displayMonth(){
    if(d===cnDay(now()))b.setAttribute('aria-current','date')
    if(shows.length)node(b,'span',active?'✦':'!','star').setAttribute('aria-hidden','true')
  }
+ $('month').setAttribute('aria-label',month.slice(0,4)+'年'+Number(month.slice(5))+'月，回看与预告')
  const total=byMonth().filter(e=>!e[11]).length
  $('monthTotal').textContent='本月 '+total+' 场'
  markSelected()
@@ -302,7 +313,7 @@ function draw(reuseGrid=false){
  if(!rows.length){
   const box=node(focus,'div','','empty paper')
   box.append(ico('cal'))
-  node(box,'h3','本月暂无已确认的演出')
+  node(box,'h3',month<cnDay(t).slice(0,7)?'本月暂无收录的活动':'本月暂无已确认的演出')
   const near=sortRows().filter(e=>!e[11]).sort((a,b)=>Math.abs(at(a[0])-at(selected))-Math.abs(at(b[0])-at(selected)))[0]
   if(near)btn(box,'查看 '+(near[0].slice(0,4)!==month.slice(0,4)?near[0].slice(0,4)+' 年 ':'')+dateLabel(near[0])+' 演出','',()=>choose(near[0],true))
  }
@@ -310,12 +321,54 @@ function draw(reuseGrid=false){
   const box=node(focus,'div','','paper dayEmpty')
   box.append(ico('cal'))
   node(box,'b',dateLabel(selected)+' 周'+week(selected))
-  node(box,'span','暂无已确认的演出')
+  node(box,'span',selected<cnDay(t)?'当天暂无收录的活动':'暂无已确认的演出')
  }
  for(const e of picked)renderEvent(e,focus)
  for(const e of others)renderEvent(e,list)
  tick()
 }
+function openIndex(){
+ const body=modal('回看与预告','archiveSheet')
+ const t=now(),{future,months,first}=indexOfShows(model.events,t)
+ const jump=d=>{ $('modal').close();choose(d,true) }
+ const upcoming=node(body,'section','','nextDates')
+ node(upcoming,'h3','未来预告')
+ if(!future.length){
+  const empty=node(upcoming,'div','','noDates')
+  node(empty,'span','暂未收录新的预告')
+  btn(empty,'看下月','',()=>jump(selectMonth(monthMove(cnDay(t).slice(0,7),1)))).append(ico('right'))
+ }else for(const e of future){
+  const go=btn(upcoming,'','futureEvent',()=>jump(e[0]))
+  node(go,'b',dateLabel(e[0])+' 周'+week(e[0]))
+  node(go,'span',e[1])
+  go.append(ico('right'))
+ }
+ const history=node(body,'section','','pastDates')
+ const label=node(history,'div','','pastLabel')
+ node(label,'h3','按月回看')
+ if(first)btn(label,'初披露 · '+first.slice(5).replace('-','.'),'debut',()=>jump(first)).prepend(ico('cal'))
+ for(const year of new Set(months.map(([m])=>m.slice(0,4)))){
+  const group=node(history,'div','','yearGroup')
+  node(group,'h4',year+' 年')
+  const grid=node(group,'div','','monthGrid')
+  for(const [m,count] of months.filter(([m])=>m.startsWith(year))){
+   const dest=btn(grid,'','',()=>jump(selectMonth(m)))
+   dest.setAttribute('aria-pressed',String(m===month))
+   node(dest,'b',Number(m.slice(5))+' 月')
+   node(dest,'small',count+' 场')
+  }
+ }
+ if(model.archiveNotes?.length){
+  const info=node(body,'details','','extraNotes')
+  node(info,'summary','日期待核实的官博补充').append(ico('down'))
+  for(const n of model.archiveNotes){
+   const source=link(info,'',postLink(n.id))
+   node(source,'small',n.when+' 发布 ↗')
+   node(source,'span',n.text)
+  }
+ }
+}
+$('month').onclick=openIndex
 $('back').onclick=()=>choose(selectMonth(monthMove(month,-1)))
 $('forward').onclick=()=>choose(selectMonth(monthMove(month,1)))
 $('today').onclick=()=>choose(cnDay(now()),true)
@@ -338,7 +391,7 @@ toCalendar.onclick=()=>{
  document.querySelector('.bar').scrollIntoView({block:'start',behavior:motion()})
 }
 function notices(){
- const expanded=document.querySelector('details')?.open
+ const expanded=$('news').querySelector('details')?.open
  $('news').replaceChildren()
  if(!model.notices.length)return
  const warn=model.notices.some(p=>/取消|延期|调整|改期|变更|无法确认|暂停演出/.test(p.text)||(/缺席|无法.{0,4}出席/.test(p.text)&&p.when.slice(0,10)>=dayShift(cnDay(now()),-1)))

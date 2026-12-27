@@ -44,11 +44,11 @@ function validSnapshot(o){
  return !!o&&!Object.hasOwn(o,'sources')&&stamp(o.checked)&&stamp(o.attempted)&&o.attempted>=o.checked&&Array.isArray(o.events)&&o.events.length>0&&o.events.length<2000&&
  o.events.every(e=>Array.isArray(e)&&e.length>=11&&goodDay(e[0])&&e.slice(1,8).every(v=>typeof v==='string'&&v.length<=240)&&e[1]&&e[2]&&e[3]&&
  [0,3,4].includes(e[8])&&typeof e[9]==='string'&&(!e[9]||/^https:\/\/(?:weibo\.com|m\.weibo\.cn|t\.cn|www\.weibo\.com)\/[^\s]+$/.test(e[9]))&&
- idOK(e[10])&&(!e[11]||['已取消','已延期','改期公告'].includes(e[11]))&&(!e[12]||idOK(e[12]))&&validChange(e[13],idOK,stamp))&&
- Array.isArray(o.notices)&&o.notices.every(n=>n&&stamp(n.when)&&idOK(n.id)&&typeof n.text==='string'&&n.text.length<50000)
+ idOK(e[10])&&(!e[11]||['已取消','已延期','改期公告'].includes(e[11]))&&(!e[12]||idOK(e[12]))&&(!e[14]||['初披露','物贩','活动'].includes(e[14]))&&validChange(e[13],idOK,stamp))&&
+ Array.isArray(o.notices)&&(!o.archiveNotes||Array.isArray(o.archiveNotes))&&[...o.notices,...(o.archiveNotes||[])].every(n=>n&&stamp(n.when)&&idOK(n.id)&&typeof n.text==='string'&&n.text.length<50000)
 }
 function accept(o,prior){
- return validSnapshot(o)&&at(o.checked.slice(0,10),o.checked.slice(11))<=Date.now()+15*60000&&(!prior||o.checked>=prior.checked&&o.attempted>=prior.attempted)
+ return validSnapshot(o)&&(!prior?.archiveNotes||o.archiveNotes)&&at(o.checked.slice(0,10),o.checked.slice(11))<=Date.now()+15*60000&&(!prior||o.checked>=prior.checked&&o.attempted>=prior.attempted)
 }
 function weekRange(day,skip=0){
  const start=dayShift(day,-((new Date(day).getUTCDay()+6)%7)+7*skip)
@@ -61,7 +61,7 @@ function calendarRange(e){
  return [Math.min(...ranges.map(x=>x[0])),Math.max(...ranges.map(x=>x[1]))]
 }
 function copySummary(e){
- return ['And& · '+e[0]+' 周'+week(e[0]),e[1],e[11],e[2],...(e[11]?[]:['舞台 '+e[3],'物贩 '+e[4]+(e[5]?' · '+e[5]:''),e[6],e[7]]),postLink(e[12]||e[10])].filter(Boolean).join('\n')
+ return ['And& · '+e[0]+' 周'+week(e[0]),e[1],e[11],e[2],...(e[11]?[]:[e[14]==='物贩'?'':(e[14]==='活动'?'活动 ':'舞台 ')+e[3],e[14]==='活动'?'':'物贩 '+e[4]+(e[5]?' · '+e[5]:''),e[6],e[7]]),postLink(e[12]||e[10])].filter(Boolean).join('\n')
 }
 function calendarText(e){
  const range=calendarRange(e)
@@ -122,9 +122,10 @@ function monthGroups(rows,day,t){
 
 const merchMinute=60000
 function watchInterval(e){
- if(e[11]||/^(?:无|取消|已取消|无物贩)$/.test(e[4]))return null
+ if(e[11]||e[14]==='活动'||/^(?:无|取消|已取消|无物贩)$/.test(e[4]))return null
  const stage=slot(e[0],e[3]),sale=slot(e[0],e[4])
- const starts=[stage?.[0],sale?.[0]].filter(Number.isFinite)
+ const startOnly=/^([01]?\d|2[0-3]):[0-5]\d开始$/.test(e[4])?at(e[0],e[4].slice(0,-2).padStart(5,'0')):null
+ const starts=[stage?.[0],sale?.[0]??startOnly].filter(Number.isFinite)
  if(!starts.length)return null
  return [Math.max(at(e[0]),Math.min(...starts)-30*merchMinute),
    Math.min(at(dayShift(e[0],1))-1,Math.max(...starts)+30*merchMinute)]
@@ -133,4 +134,18 @@ function pollPlan(events,t){
  const active=events.some(e=>{const win=watchInterval(e);return win&&t>=win[0]&&t<=win[1]})
  const tick=Math.floor(t/merchMinute)
  return {active,checkSource:!!active&&tick%3===0,pageMinutes:active?1:10,tick}
+}
+
+function indexOfShows(events,t){
+ const today=cnDay(t)
+ const future=[],months=new Map()
+ let first
+ for(const e of events){
+  const m=e[0].slice(0,7)
+  if(e[14]==='初披露')first=e[0]
+  if(e[0]>=today&&!e[11]&&phase(e,t).type!=='past')future.push(e)
+  if(m<=today.slice(0,7))months.set(m,(months.get(m)||0)+Number(!e[11]))
+ }
+ future.sort((a,b)=>a[0].localeCompare(b[0])||(calendarRange(a)?.[0]??Infinity)-(calendarRange(b)?.[0]??Infinity))
+ return {future,first,months:[...months].sort(([a],[b])=>b.localeCompare(a))}
 }

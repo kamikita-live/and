@@ -48,7 +48,7 @@ function heartbeat(){
  if(document.hidden)return
  if(minuteDrawn!==cnStamp(now()).slice(0,16)&&!$('modal').open&&!document.activeElement.closest('article, #calendar'))draw()
  tick()
- if(!offline&&Date.now()-lastRead>=60000*pollPlan(model.events,now()).pageMinutes)sync()
+ if(!offline&&Date.now()-lastRead>=60000&&Date.now()-lastRead>=60000*pollPlan(model.events,now()).pageMinutes)sync()
 }
 setInterval(heartbeat,1000)
 document.addEventListener('visibilitychange',()=>{heartbeat();if(!document.hidden&&!offline&&Date.now()-lastRead>60000)sync()})
