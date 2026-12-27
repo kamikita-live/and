@@ -32,7 +32,17 @@ assert.ok(uri.includes('l.beginTime='+when('13:20')+';l.endTime='+when('15:30'))
 assert.ok(uri.includes('S.eventLocation='+encodeURIComponent(sample[2])))
 assert.equal(c.nativeCalendar(sample,'ios'),'calshow:'+Math.floor((when('13:20')-Date.UTC(2001,0,1))/1000))
 assert.equal(c.nativeCalendar(sample,'desktop'),'')
-assert.ok(c.calendarText(sample).includes('2026年12月27日 13:20-15:30'))
+const clipboard='演出测试\n2026年12月27日 星期日 13:20-15:30\n测试场馆'
+assert.equal(c.calendarText(sample),clipboard)
+const extra=[...sample]
+extra[2]+=' https://t.cn/example'
+extra[5]='走廊B';extra[7]='主题衣装';extra[9]='https://weibo.com/8219237641/example'
+assert.equal(c.calendarText(extra),clipboard)
+assert.equal(decodeURIComponent(c.nativeCalendar(extra,'android').split(';S.description=')[1].split(';')[0]),clipboard)
+const stageOnly=[...sample];stageOnly[4]='待宣'
+assert.equal(c.calendarText(stageOnly),'演出测试\n2026年12月27日 星期日 13:20-13:40\n测试场馆')
+const weekday=[...sample];weekday[0]='2027-01-04'
+assert.equal(c.calendarText(weekday),'演出测试\n2027年1月4日 星期一 13:20-15:30\n测试场馆')
 const unknown=[...sample];unknown[3]=unknown[4]='待宣'
 assert.equal(c.nativeCalendar(unknown,'android'),'')
 assert.equal(c.calendarText(unknown),'')

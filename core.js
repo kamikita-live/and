@@ -60,9 +60,9 @@ function calendarText(e){
  const range=calendarRange(e)
  if(!range)return ''
  const time=t=>cnStamp(t).slice(11,16)
- const date=e[0].slice(0,4)+'年'+dateLabel(e[0])
- return [date+' '+time(range[0])+'-'+time(range[1])+' And& · '+e[1],
-   '地点　'+e[2],'舞台　'+e[3],'物贩　'+e[4]+(e[5]?' · '+e[5]:''),e[6],e[7],postLink(e[10])].filter(Boolean).join('\n')
+ const date=e[0].slice(0,4)+'年'+dateLabel(e[0])+' 星期'+week(e[0])
+ const plain=s=>s.replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').trim()
+ return [plain(e[1]),date+' '+time(range[0])+'-'+time(range[1]),plain(e[2])].join('\n')
 }
 // Chrome and Edge on Android cannot open the content: calendar editor from a web page.
 // Other browsers and in-app WebViews can include the Chrome compatibility token too.
