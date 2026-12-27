@@ -2,26 +2,39 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 const source=fs.readFileSync('core.js','utf8')
-const c=vm.runInNewContext(source+'\n;({phase,at,calendarText,nativeCalendar,orderedRows,accept,cnDay})',{TextEncoder})
+const c=vm.runInNewContext(source+'\n;({phase,at,calendarText,calendarPlatform,nativeCalendar,orderedRows,accept,cnDay})',{TextEncoder})
 const sample=['2026-12-27','演出测试','测试场馆','13:20-13:40','14:00-15:30','','全员','',0,'','1234567890123456','']
 const when=time=>c.at(sample[0],time)
 for(const [time,label] of [['13:19','距开演'],['13:20','演出中'],['13:40','距物贩'],['14:00','物贩中'],['15:30','已结束']])assert.equal(c.phase(sample,when(time)).text,label)
 const cancelled=[...sample];cancelled[11]='已取消'
-assert.equal(c.nativeCalendar(cancelled,'android',''), '')
+assert.equal(c.nativeCalendar(cancelled,'android'), '')
 assert.equal(c.calendarText(cancelled),'')
-const fallback='https://example.org/and/#copy-schedule'
+const androidUA='Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36'
+const platform=(userAgent,userAgentData)=>c.calendarPlatform({userAgent,userAgentData})
+assert.equal(platform(androidUA),'copy')
+assert.equal(platform(androidUA+' EdgA/143.0.0.0'),'copy')
+assert.equal(platform('Mozilla/5.0',{platform:'Android',brands:[{brand:'Google Chrome'}]}),'copy')
+assert.equal(platform('Mozilla/5.0',{platform:'Android',brands:[{brand:'Microsoft Edge'}]}),'copy')
+for(const suffix of [' MiuiBrowser/18.0',' SamsungBrowser/27.0',' Weibo (Xiaomi)',' MicroMessenger/8.0']){
+ assert.equal(platform(androidUA+suffix),'android')
+}
+assert.equal(platform(androidUA.replace('K)','K; wv)')),'android')
+assert.equal(platform('Mozilla/5.0 (Android 14; Mobile) Firefox/139.0'),'android')
+assert.equal(platform('Mozilla/5.0 (iPhone) CriOS/140'),'ios')
+assert.equal(platform('Mozilla/5.0 (Windows NT 10.0) Chrome/142.0.0.0 Safari/537.36'),'other')
+assert.equal(c.nativeCalendar(sample,'copy'),'')
 const special=[...sample];special[1]='特别场;end;S.title=其他 & #3'
-const uri=c.nativeCalendar(special,'android',fallback)
+const uri=c.nativeCalendar(special,'android')
 assert.ok(uri.startsWith('intent://com.android.calendar/events#Intent;scheme=content;action=android.intent.action.INSERT;'))
 assert.equal(uri.split(';S.title=').length,2)
-assert.ok(uri.endsWith('S.browser_fallback_url='+encodeURIComponent(fallback)+';end'))
+assert.ok(uri.endsWith(';end')&&!uri.includes('browser_fallback_url'))
 assert.ok(uri.includes('l.beginTime='+when('13:20')+';l.endTime='+when('15:30')))
 assert.ok(uri.includes('S.eventLocation='+encodeURIComponent(sample[2])))
-assert.equal(c.nativeCalendar(sample,'ios',''),'calshow:'+Math.floor((when('13:20')-Date.UTC(2001,0,1))/1000))
-assert.equal(c.nativeCalendar(sample,'desktop',''),'')
+assert.equal(c.nativeCalendar(sample,'ios'),'calshow:'+Math.floor((when('13:20')-Date.UTC(2001,0,1))/1000))
+assert.equal(c.nativeCalendar(sample,'desktop'),'')
 assert.ok(c.calendarText(sample).includes('2026年12月27日 13:20-15:30'))
 const unknown=[...sample];unknown[3]=unknown[4]='待宣'
-assert.equal(c.nativeCalendar(unknown,'android',fallback),'')
+assert.equal(c.nativeCalendar(unknown,'android'),'')
 assert.equal(c.calendarText(unknown),'')
 assert.equal(c.cnDay(Date.parse('2026-12-31T16:00:00Z')),'2027-01-01')
 const earlier=[...sample],later=[...sample]

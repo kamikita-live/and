@@ -62,49 +62,77 @@ function photo(e){
  const full=new Image();full.onload=()=>im.src=full.src;full.onerror=()=>node(p,'p','高清图未加载，可稍后重试。')
  full.src=e[8]+'.jpg'
 }
-function calendarSheet(e){
+async function copySchedule(e,button,container){
+ const text=calendarText(e)
+ try{
+  await navigator.clipboard.writeText(text)
+  if(!button.isConnected)return
+  button.replaceChildren(ico('copy'),'已复制')
+  if(!container)setTimeout(()=>{
+   if(button.isConnected)button.replaceChildren(ico('copy'),'复制日程')
+  },1800)
+ }catch{
+  if(!button.isConnected)return
+  const p=container||modal('复制日程','calendarSheet')
+  let box=p.querySelector('textarea')
+  if(!box){
+   box=node(p,'textarea')
+   box.readOnly=true;box.setAttribute('aria-label','长按复制日程')
+   box.value=text;box.rows=7
+  }
+  box.focus();box.select()
+  if(container)button.replaceChildren(ico('copy'),'请长按复制')
+ }
+}
+function calendarSheet(e,platform){
  if(!calendarRange(e))return
  const p=modal('加入日历','calendarSheet')
  node(p,'h3',e[1]);node(p,'p',e[0]+'  周'+week(e[0])+' · '+e[2])
  const summary=node(p,'div','','notice')
  node(summary,'span','舞台　'+showTime(e[3]))
  node(summary,'span','物贩　'+showTime(e[4])+(e[5]?' · '+e[5]:''))
- const ua=navigator.userAgent
- const ios=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1)
- const platform=/Android/i.test(ua)?'android':ios?'ios':'other'
- const url=nativeCalendar(e,platform,location.origin+location.pathname+'#copy-schedule')
- const text=calendarText(e)
- const copy=btn(p,'复制日程',url?'altShare':'primary',async()=>{
-  try{
-   await navigator.clipboard.writeText(text)
-   copy.replaceChildren(ico('copy'),'已复制')
-  }catch{
-   if(!p.querySelector('textarea')){
-    const box=node(p,'textarea')
-    box.readOnly=true;box.setAttribute('aria-label','长按复制日程')
-    box.value=text;box.rows=6;box.focus();box.select()
-   }
-   copy.replaceChildren(ico('copy'),'请长按复制')
-  }
- },'copy')
+ const url=nativeCalendar(e,platform)
+ const copy=btn(p,'复制日程',url?'altShare':'primary',()=>copySchedule(e,copy,p),'copy')
  if(!url)return
+ const ios=platform==='ios'
  const launch=btn(p,ios?'复制并打开日历':'打开手机日历','primary',async()=>{
-  const fallback=()=>{
-   if(!launch.isConnected||document.hidden||!$('modal').open)return
-   if(location.hash==='#copy-schedule')history.replaceState(null,'',location.pathname+location.search)
-   launch.replaceChildren(ico('cal'),'再次打开日历')
-   launch.className='altShare';copy.className='primary'
-   copy.focus({preventScroll:true})
-  }
   if(ios){
-   try{await navigator.clipboard.writeText(text)}
-   catch{copy.click();return}
+   try{await navigator.clipboard.writeText(calendarText(e))}
+   catch{launch.hidden=true;copy.className='primary';return copySchedule(e,copy,p)}
    if(!launch.isConnected||!$('modal').open)return
   }
-  try{location.assign(url)}catch{fallback();return}
-  setTimeout(fallback,1900)
+  // Never redirect to another web page when the OS has no handler.
+  const finish=()=>{
+   clearTimeout(timer)
+   document.removeEventListener('visibilitychange',finish)
+   window.removeEventListener('pagehide',finish)
+   launch.disabled=false
+  }
+  const stayHere=()=>{
+   finish()
+   if(!launch.isConnected||document.hidden||!$('modal').open)return
+   launch.hidden=true
+   copy.className='primary'
+   if(ios)copy.replaceChildren(ico('copy'),'已复制日程')
+   copy.focus({preventScroll:true})
+  }
+  launch.disabled=true
+  const timer=setTimeout(stayHere,1900)
+  document.addEventListener('visibilitychange',finish)
+  window.addEventListener('pagehide',finish)
+  try{location.assign(url)}catch{stayHere()}
  },'cal')
  p.insertBefore(launch,copy)
+}
+function calendarActions(tools,e){
+ const platform=calendarPlatform(navigator)
+ const scheduled=calendarRange(e)
+ if(scheduled&&platform==='copy'){
+  const copy=btn(tools,'复制日程','add',()=>copySchedule(e,copy),'copy')
+  return
+ }
+ btn(tools,'','iconbtn',()=>clip(copySummary(e)),'copy','复制场次')
+ if(scheduled)btn(tools,'加入日历','add',()=>calendarSheet(e,platform),'add')
 }
 const dayWord=(d,t)=>'周'+week(d)+(d===cnDay(t)?' · 今天':d===dayShift(cnDay(t),1)?' · 明天':'')
 const eventKey=e=>JSON.stringify([e[0],e[1],e[2],e[3],e[10]])
@@ -170,8 +198,7 @@ function renderEvent(e,p){
  if(change)link(links,'变更公告',postLink(change),true)
  else if(url)link(links,'活动详情',url,true)
  const tools=node(actions,'div','','tools')
- btn(tools,'','iconbtn',()=>clip(copySummary(e)),'copy','复制场次')
- if(calendarRange(e))btn(tools,'加入日历','add',()=>calendarSheet(e),'add')
+ calendarActions(tools,e)
 }
 function tick(){
  const t=now()

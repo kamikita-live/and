@@ -64,7 +64,19 @@ function calendarText(e){
  return [date+' '+time(range[0])+'-'+time(range[1])+' And& · '+e[1],
    '地点　'+e[2],'舞台　'+e[3],'物贩　'+e[4]+(e[5]?' · '+e[5]:''),e[6],e[7],postLink(e[10])].filter(Boolean).join('\n')
 }
-function nativeCalendar(e,platform,fallback){
+// Chrome and Edge on Android cannot open the content: calendar editor from a web page.
+// Other browsers and in-app WebViews can include the Chrome compatibility token too.
+function calendarPlatform(nav){
+ const ua=nav.userAgent||'',hints=nav.userAgentData
+ if(/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&nav.maxTouchPoints>1))return 'ios'
+ if(!/Android/i.test(ua)&&hints?.platform!=='Android')return 'other'
+ const brands=(hints?.brands||[]).map(v=>v.brand)
+ if(/\bEdg(?:A|e)?\//i.test(ua)||brands.includes('Microsoft Edge'))return 'copy'
+ if(/\bwv\b|MiuiBrowser|XiaoMi\/|SamsungBrowser|HuaweiBrowser|HeyTapBrowser|VivoBrowser|OPPOBrowser|UCBrowser|MQQBrowser|QQ\/|Quark|baiduboxapp|Weibo|MicroMessenger|AlipayClient|DingTalk|Firefox\/|OPR\/|YaBrowser|DuckDuckGo|Vivaldi/i.test(ua))return 'android'
+ if(brands.includes('Google Chrome')||/\bChrome\/[\d.]+(?: Mobile)? Safari\/[\d.]+\s*$/i.test(ua))return 'copy'
+ return 'android'
+}
+function nativeCalendar(e,platform){
  const range=calendarRange(e)
  if(!range)return ''
  const [start,end]=range
@@ -77,7 +89,7 @@ function nativeCalendar(e,platform,fallback){
   'l.beginTime='+start,'l.endTime='+end,'B.allDay=false',
   'S.title='+param('And& · '+e[1]),'S.eventLocation='+param(e[2]),
   'S.description='+param(calendarText(e)),
-  'S.browser_fallback_url='+param(fallback),'end'].join(';')
+  'end'].join(';')
 }
 // Today's live shows and upcoming dates first. Completed shows run newest first.
 function orderedRows(rows,t){
