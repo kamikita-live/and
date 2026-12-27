@@ -106,3 +106,9 @@ function orderedRows(rows,t){
   return (kind(a)===2?-1:1)*stamp(a).localeCompare(stamp(b))
  })
 }
+// Selected shows stay together in start order. Other shows keep the normal monthly order.
+function monthGroups(rows,day,t){
+ const picked=rows.filter(e=>e[0]===day)
+ picked.sort((a,b)=>(calendarRange(a)?.[0]??Infinity)-(calendarRange(b)?.[0]??Infinity))
+ return {picked,others:orderedRows(rows.filter(e=>e[0]!==day),t)}
+}

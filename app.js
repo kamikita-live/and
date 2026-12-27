@@ -147,16 +147,14 @@ function renderEvent(e,p){
    const top=card.getBoundingClientRect().top
    if(open)expanded.delete(key)
    else expanded.add(key)
-   selected=day
-   for(const item of $('events').children)item.classList.toggle('chosen',item.dataset.date===day)
-   markSelected()
+   // Expanding another row never changes the selected date or moves the row.
    const box=document.createDocumentFragment()
    timers=timers.filter(r=>r.e!==e)
    renderEvent(e,box)
    const replacement=box.firstChild
    card.replaceWith(box);tick()
    replacement.firstChild.focus({preventScroll:true})
-   if(top<0||(!open&&replacement.getBoundingClientRect().bottom>innerHeight-12))replacement.scrollIntoView({block:'nearest',behavior:motion()})
+   if(day!==selected&&(top<0||(!open&&replacement.getBoundingClientRect().bottom>innerHeight-12)))replacement.scrollIntoView({block:'nearest',behavior:motion()})
  },null,(open?'收起':'展开')+dateLabel(day)+' '+title)
  head.setAttribute('aria-expanded',open)
  const date=node(head,'span','','when')
@@ -216,18 +214,20 @@ function tick(){
 }
 function markSelected(){
  for(const day of $('days').children)day.setAttribute('aria-pressed',day.dataset.date===selected)
- const hasDay=model.events.some(e=>e[0]===selected)
- $('dateNote').textContent=hasDay||!byMonth().length?'':dateLabel(selected)+' 暂无演出'
 }
-function choose(d,scroll=false){
+function choose(d,fromCalendar=false){
+ const sameMonth=month===d.slice(0,7)
+ const focused=fromCalendar&&document.activeElement.closest('#days')
+ const changed=selected!==d
  month=d.slice(0,7);selected=d
- expanded=new Set(byMonth().filter(e=>e[0]===selected).map(eventKey))
- draw()
- if(!scroll)return
- const row=$('events').querySelector('.chosen')
- if(!row)return
- const r=row.getBoundingClientRect()
- if(r.bottom>innerHeight-10||r.top<10)row.scrollIntoView({block:'nearest',behavior:motion()})
+ expanded=new Set(byMonth().filter(e=>e[0]===d).map(eventKey))
+ // Reuse dates on taps only. A background refresh can change badges within the same month.
+ draw(fromCalendar&&sameMonth)
+ if(focused&&!sameMonth)$('days').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+ if(changed&&fromCalendar&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+  $('picked').getAnimations?.().forEach(anim=>anim.cancel())
+  $('picked').animate?.([{opacity:.42},{opacity:1}],{duration:155,easing:'ease-out'})
+ }
 }
 function selectMonth(m){
  const days=sortRows().filter(e=>e[0].startsWith(m)),today=cnDay(now())
@@ -253,31 +253,60 @@ function displayMonth(){
  $('monthTotal').textContent='本月 '+total+' 场'
  markSelected()
 }
-function draw(){
+function draw(reuseGrid=false){
  const t=now()
  minuteDrawn=cnStamp(t).slice(0,16)
  timers=[]
- const list=$('events'),rows=orderedRows(byMonth(),t)
+ const list=$('events'),focus=$('picked'),rows=byMonth()
+ const {picked,others}=monthGroups(rows,selected,t)
  nextShow=nextEvent(rows,t)
- $('month').replaceChildren(month.slice(0,4));node($('month'),'span','年');$('month').append(String(+month.slice(5)));node($('month'),'span','月')
- displayMonth()
+ if(reuseGrid)markSelected()
+ else{
+  $('month').replaceChildren(month.slice(0,4));node($('month'),'span','年');$('month').append(String(+month.slice(5)));node($('month'),'span','月')
+  displayMonth()
+ }
+ focus.replaceChildren()
  list.replaceChildren()
+ $('restHeading').hidden=!others.length
+ $('listTitle').textContent=picked.length?'本月其他演出':'本月演出'
+ $('selectionNote').textContent=dateLabel(selected)+(picked.length?'，'+picked.map(e=>e[1]).join('，'):'，暂无已确认的演出')
  if(!rows.length){
-  const box=node(list,'div','','empty paper')
+  const box=node(focus,'div','','empty paper')
   box.append(ico('cal'))
   node(box,'h3','本月暂无已确认的演出')
   const near=sortRows().filter(e=>!e[11]).sort((a,b)=>Math.abs(at(a[0])-at(selected))-Math.abs(at(b[0])-at(selected)))[0]
   if(near)btn(box,'查看 '+(near[0].slice(0,4)!==month.slice(0,4)?near[0].slice(0,4)+' 年 ':'')+dateLabel(near[0])+' 演出','',()=>choose(near[0],true))
  }
- rows.forEach(e=>renderEvent(e,list));tick()
- $('returnMonth').hidden=rows.length<3
+ if(rows.length&&!picked.length){
+  const box=node(focus,'div','','paper dayEmpty')
+  box.append(ico('cal'))
+  node(box,'b',dateLabel(selected)+' 周'+week(selected))
+  node(box,'span','暂无已确认的演出')
+ }
+ for(const e of picked)renderEvent(e,focus)
+ for(const e of others)renderEvent(e,list)
+ tick()
 }
 $('back').onclick=()=>choose(selectMonth(monthMove(month,-1)))
 $('forward').onclick=()=>choose(selectMonth(monthMove(month,1)))
 $('today').onclick=()=>choose(cnDay(now()),true)
-$('returnMonth').onclick=()=>{
+const toCalendar=$('returnMonth')
+function showReturn(rect){
+ toCalendar.hidden=rect.bottom>0
+}
+if('IntersectionObserver' in window){
+ const calendarObserver=new IntersectionObserver(([entry])=>showReturn(entry.boundingClientRect))
+ calendarObserver.observe($('calendar'))
+}else{
+ const updateReturn=()=>showReturn($('calendar').getBoundingClientRect())
+ window.addEventListener('scroll',updateReturn,{passive:true})
+ window.addEventListener('resize',updateReturn)
+ updateReturn()
+}
+toCalendar.onclick=()=>{
+ const target=$('days').querySelector('[aria-pressed=true]')
+ target?.focus({preventScroll:true})
  document.querySelector('.bar').scrollIntoView({block:'start',behavior:motion()})
- $('days').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
 }
 function notices(){
  const expanded=document.querySelector('details')?.open

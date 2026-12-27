@@ -70,3 +70,41 @@ for(const [hostname,endpoint] of [['kamikita-live.github.io','./schedule.json'],
  assert.ok(el.updated.textContent.includes('保留'));assert.equal(ctx.model.checked,fresh.checked)
 }
 console.log('Calendar layout logic, time, native calendar and schedule refresh OK')
+
+const groupFor=vm.runInNewContext(source+'\n;monthGroups')
+const sorted=[earlier,sample,later]
+const initial=groupFor(sorted,sample[0],when('13:30'))
+assert.deepEqual([...initial.picked],[sample])
+assert.deepEqual([...initial.others],[later,earlier])
+const second=[...sample];second[3]='18:00-18:45';second[4]='待宣'
+const group=groupFor([earlier,second,later,sample],sample[0],when('22:00'))
+assert.deepEqual([...group.picked],[sample,second])
+assert.deepEqual([...group.others],[later,earlier])
+assert.equal(groupFor(sorted,'2026-12-01',when('22:00')).others.length,3)
+assert.equal(groupFor([],sample[0],when('13:30')).picked.length,0)
+const real=JSON.parse(fs.readFileSync('state.json','utf8')).events
+for(const n of [27,5,19,4,6,27]){
+ const day='2026-12-'+String(n).padStart(2,'0')
+ const rows=real.filter(e=>e[0].startsWith(day.slice(0,7)))
+ const out=groupFor(rows,day,when('17:00'))
+ assert.equal(out.picked.length,rows.filter(e=>e[0]===day).length)
+ assert.ok(out.others.every(e=>e[0]!==day))
+ assert.equal(new Set([...out.picked,...out.others]).size,rows.length)
+}
+console.log('Selected date, multi-show days, empty dates and duplicate checks OK')
+
+// A tap leaves the calendar in place. Fresh data must rebuild it even within the same month.
+const ui=fs.readFileSync('app.js','utf8')
+const select=ui.slice(ui.indexOf('function choose('),ui.indexOf('function selectMonth('))
+const calls=[]
+const chooser=vm.runInNewContext("let selected,month,expanded;\n"+select+"\nchoose",{
+ document:{activeElement:{closest:()=>null}},matchMedia:()=>({matches:true}),
+ byMonth:()=>[sample],eventKey:e=>e[0],draw:reuse=>calls.push(reuse)
+})
+chooser(sample[0])
+chooser(earlier[0],true)
+chooser(sample[0],true)
+chooser(sample[0])
+chooser('2027-01-01',true)
+assert.deepEqual(calls,[false,true,true,false,false])
+console.log('Calendar tap and same-month refresh OK')

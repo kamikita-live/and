@@ -196,7 +196,7 @@ a:hover{color:#243fa8}.primary:hover{filter:brightness(.94)}#days button:hover{b
 .rowTitle{justify-content:space-between;gap:10px;margin:23px 2px 13px}
 .rowTitle h2{font-size:21px;letter-spacing:.01em;display:flex;align-items:center;gap:9px}
 .rowTitle h2:before{content:'';width:4px;height:18px;border-radius:3px;background:#4663cb}
-#dateNote{font-size:14px;color:var(--muted)}
+
 .event{padding:0;scroll-margin-block:16px;min-width:0;transition:border-color .2s}
 .event.chosen{border-color:#aebff7;box-shadow:0 5px 18px #3956c50b}
 #events{grid-template-columns:minmax(0,1fr);gap:11px}
@@ -224,7 +224,34 @@ a:hover{color:#243fa8}.primary:hover{filter:brightness(.94)}#days button:hover{b
 .open .rowHead .icon{flex:none}
 .open .times{min-width:0}
 .open .times b{overflow-wrap:normal}
-#returnMonth{font-size:14px;gap:4px;color:#4d65a5;margin:14px auto 2px;padding:4px 12px}
+.srOnly{position:absolute;width:1px;height:1px;padding:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#picked{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;margin-top:15px;overflow-anchor:none}
+#events{overflow-anchor:none}
+.dayEmpty{display:flex;gap:9px;align-items:center;padding:20px 22px;flex-wrap:wrap;font-size:15px;color:var(--blue)}
+.dayEmpty span{color:var(--muted);font-size:14px}
+.dayEmpty .icon{width:19px;height:19px}
+#returnMonth{position:fixed;z-index:1;right:max(18px,env(safe-area-inset-right),calc(50vw - 552px));bottom:calc(18px + env(safe-area-inset-bottom));border-radius:17px;
+ box-shadow:0 6px 18px #293b9738,0 1px 3px #17234c14;background:linear-gradient(146deg,#526ddc,#334ab3);color:white;border:1px solid #ffffff54;
+ flex-direction:column;font-size:12px;line-height:1;font-weight:600;gap:0;width:50px;height:50px;padding-bottom:6px}
+#returnMonth .icon{height:22px;width:22px}
+#returnMonth:hover{color:white;background:#334ab3}
+#returnMonth:active{transform:scale(.96)}
+@media (max-width:1100px){
+ main{padding-bottom:56px}
+ #returnMonth{right:max(12px,env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));border-radius:15px;width:46px;height:46px}
+}
+@media (max-width:600px){
+ #picked{margin-top:12px}
+ .dayEmpty{padding:17px 14px;font-size:14px;gap:7px}
+ .dayEmpty span{font-size:13px}
+}
+@media(max-width:600px) and (max-height:720px){
+ #sky{aspect-ratio:3.4}
+ nav{height:54px}
+ .bar{margin-block:10px}
+ #calendar{padding-block:7px}
+ #days button{height:36px}
+}
 .altShare{color:var(--blue);background:var(--soft);min-height:42px}
 .calendarSheet #dialogBody{gap:11px}
 .calendarSheet #dialogBody h3{overflow-wrap:anywhere}
@@ -276,7 +303,7 @@ a:hover{color:#243fa8}.primary:hover{filter:brightness(.94)}#days button:hover{b
 @media(max-width:600px){
  .count{font-size:13px;gap:4px}.count em{font-size:17px}
  .rowTitle{margin:17px 2px 10px}.rowTitle h2{font-size:18px;gap:7px}.rowTitle h2:before{height:15px;width:3px}
- #dateNote{font-size:13px}
+
  .rowHead{padding:13px 15px}
  .open{padding:0 15px 9px}
  .open .rowHead{padding:12px 0 10px;gap:6px}

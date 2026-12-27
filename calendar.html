@@ -33,10 +33,12 @@
    <div class="week" aria-hidden="true"><b>一</b><b>二</b><b>三</b><b>四</b><b>五</b><b>六</b><b>日</b></div>
    <div id="days"></div>
   </section>
-  <div class="rowTitle"><h2 id="listTitle">演出排期</h2><span id="dateNote" aria-live="polite"></span></div>
-  <section id="events" aria-label="演出场次"></section>
+  <div id="selectionNote" class="srOnly" role="status" aria-atomic="true"></div>
+  <section id="picked" aria-label="所选日期的演出"></section>
+  <div class="rowTitle" id="restHeading"><h2 id="listTitle">本月其他演出</h2></div>
+  <section id="events" aria-labelledby="listTitle"></section>
  </section>
- <button id="returnMonth" hidden><i data-i="up"></i>回到月历</button>
+ <button id="returnMonth" hidden aria-label="回到月历" title="回到月历"><i data-i="up"></i><span>月历</span></button>
  <div id="news"></div>
  <footer>
   <div>北京时间 · 非官方整理 · 以<a href="https://weibo.com/u/8219237641" target="_blank" rel="noopener noreferrer">官博公告</a>为准</div>
