@@ -45,6 +45,34 @@
  </footer>
 </main>
 <dialog id="modal" aria-labelledby="dialogTitle"><div class="dialoghead"><h2 id="dialogTitle"></h2><button class="round" id="close" aria-label="关闭"><i data-i="close"></i></button></div><div id="dialogBody"></div></dialog>
+<dialog id="merchAlert" role="alertdialog" aria-labelledby="moveTitle" aria-describedby="moveShow movePath moveVenue moveHours moveClock" aria-modal="true">
+ <div class="moveTop">
+  <svg class="moveBell" viewBox="0 0 94 70" fill="none" aria-hidden="true">
+   <defs><linearGradient id="amber" x1="30" y1="14" x2="63" y2="54" gradientUnits="userSpaceOnUse"><stop stop-color="#ffb635"/><stop offset="1" stop-color="#f46518"/></linearGradient></defs>
+   <circle cx="47" cy="35" r="34" fill="#ffebcd"/>
+   <circle cx="47" cy="35" r="28" fill="#fff3db"/>
+   <g class="bellInner">
+    <circle cx="47" cy="17" r="3.8" fill="#ed7518"/>
+    <circle cx="47" cy="49" r="5.7" fill="#ca5008"/>
+    <path d="M33 34v-2c0-8 6-14 14-14s14 6 14 14v2c0 6 4.5 8 4.5 11.4 0 1.8-1.5 2.6-3.7 2.6H32.2c-2.2 0-3.7-.8-3.7-2.6C28.5 42 33 40 33 34Z" fill="url(#amber)"/>
+    <path d="M38 32q0-6 5-8" stroke="#ffdf8c" stroke-width="3" stroke-linecap="round"/>
+   </g>
+   <path d="M26 30q0-7 5-12m37 12q0-7-5-12" stroke="#ef922d" stroke-width="2.6" stroke-linecap="round"/>
+   <path d="M10 10q1 7 8 8-7 1-8 8-1-7-8-8 7-1 8-8Zm70 30q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7Z" fill="#ffb54c"/>
+  </svg>
+  <h2 id="moveTitle">物贩区域变更</h2>
+  <div class="moveMeta"><strong id="moveShow"></strong><time id="moveClock"></time></div>
+ </div>
+ <div id="moveSummary" aria-live="assertive" aria-atomic="true">
+  <div id="movePath">
+   <div class="moveOld"><span>原区域</span><del id="moveFrom"></del></div>
+   <i data-i="move"></i>
+   <div class="moveNew"><span>请前往</span><strong id="moveTo"></strong></div>
+  </div>
+  <div class="moveInfo"><span><i data-i="pin"></i><span id="moveVenue"></span></span><span><i data-i="time"></i><span id="moveHours"></span></span></div>
+ </div>
+ <div class="moveActions"><button type="button" id="moveDetails">查看场次</button><button type="button" class="primary" id="moveOK" autofocus>我知道了</button></div>
+</dialog>
 <div id="toast" role="status"></div>
 <script>const snapshot=/*SNAPSHOT*/;</script>
 <script>/*JS*/</script></body></html>

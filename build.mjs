@@ -10,9 +10,9 @@ data.archiveNotes=archive.notes
 const valid=vm.runInNewContext(read('core.js')+'\nvalidSnapshot')
 assert.ok(valid(data),'Invalid calendar snapshot')
 const json=JSON.stringify(data).replaceAll('<','\\u003c')
-const js=['core.js','app.js','share.js','runtime.js'].map(read).join('\n;\n')
+const js=['core.js','app.js','share.js','move-alert.js','runtime.js'].map(read).join('\n;\n')
 let html=read('calendar.html')
-for(const [token,value] of [['/*CSS*/',read('style.css')],['/*JS*/',js],['/*SNAPSHOT*/',json]]){
+for(const [token,value] of [['/*CSS*/',read('style.css')+'\n'+read('alert.css')],['/*JS*/',js],['/*SNAPSHOT*/',json]]){
  assert.equal(html.split(token).length,2)
  html=html.replace(token,()=>value)
 }

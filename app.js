@@ -21,6 +21,7 @@ function ico(key){
  el.innerHTML='<path d="'+icons[key]+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
  return el
 }
+icons.move='M4 12h16m-6-6 6 6-6 6'
 document.querySelectorAll('i[data-i]').forEach(i=>i.replaceWith(ico(i.dataset.i)))
 function btn(p,label,cls,fn,icon,alt){
  const el=node(p,'button',label,cls);el.onclick=fn
@@ -139,7 +140,6 @@ const eventKey=e=>JSON.stringify([e[0],e[1],e[2],e[3],e[10]])
 const showTime=s=>s.replace(/(\d)-(\d)/,'$1–$2')
 const motion=()=>matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'
 icons.alert='M11 3.5 2.7 18a1.8 1.8 0 0 0 1.6 2.7h15.4a1.8 1.8 0 0 0 1.6-2.7L13 3.5a1.15 1.15 0 0 0-2 0ZM12 9v5m0 3v.2'
-icons.move='M4 12h16m-6-6 6 6-6 6'
 const printArea=s=>s.replace(/(走廊|场外|外部)([A-Za-z0-9])/g,'$1 $2')
 function areaBanner(p,n,confirmed){
  const el=node(p,'div','','areaNotice'+(confirmed?'':' review'))
@@ -165,7 +165,7 @@ function renderEvent(e,p){
  const slots=[...(type==='物贩'?[]:[[stageName,stage,'stage']]),...(type==='活动'?[]:[['物贩',goods,'goods']])]
  const meta=e[13],move=meta?.area?.to?meta.area:null
  const card=node(p,'article','','paper event'+(open?' open':'')+(day===selected?' chosen':''))
- card.dataset.date=day;card.setAttribute('aria-label',dateLabel(day)+' '+title)
+ card.dataset.date=day;card.dataset.eventKey=key;card.setAttribute('aria-label',dateLabel(day)+' '+title)
  const head=btn(card,'','rowHead',()=>{
    const top=card.getBoundingClientRect().top
    if(open)expanded.delete(key)

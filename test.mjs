@@ -70,3 +70,4 @@ assert.equal(nav.months.find(([m])=>m==='2026-11')[1],8)
 const matching={when:'2026-12-22 15:00',events:[example.events[0].map((v,i)=>i===1?'具体活动名':v)]}
 assert.equal(withHistory({a:example,b:matching},[]).filter(e=>e[0]==='2027-01-01').length,1)
 console.log('Verified archive, future previews, rollover, and short posts OK')
+await import('./test-alert.mjs')

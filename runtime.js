@@ -29,12 +29,12 @@ function applyMoves(base,packet,t){
   const matches=base.events.filter(e=>e[0]===day&&e[10]===m.post&&e[2]===m.venue&&e[3]===m.stage&&!e[11])
   if(matches.length!==1)continue
   const e=matches[0],prior=e[13]?.area,win=watchInterval(e)
-  if(!win||packet.observed<win[0]||e[5]===m.to||e[5]!==m.from&&prior?.from!==m.from)continue
+  if(!win||packet.observed<win[0]||(e[5]===m.to&&(!m.previous||m.previous===m.to))||e[5]!==m.from&&prior?.from!==m.from)continue
   if(prior&&(prior.when>m.when||prior.when===m.when&&prior.id>=m.id))continue
   if(base.checked>packet.checked&&base.latest>=m.when&&!base.issue&&!base.partial)continue
   const next=e.slice()
   next[5]=m.to
-  next[13]={...e[13],area:{from:e[5],to:m.to,id:m.id,when:m.when}}
+  next[13]={...e[13],area:{from:m.previous||e[5],to:m.to,id:m.id,when:m.when}}
   out[base.events.indexOf(e)]=next
  }
  return {...base,events:out}
@@ -106,9 +106,9 @@ function analyze(events,posts,t){
   const current=moves.get(row)?.to??row[5]
   const area=areaChange(text,current)
   if(!area?.to)continue
-  moves.set(row,{date:d,post:row[10],stage:row[3],venue:row[2],from:row[5],to:area.to,id:post.id,when:post.when})
+  moves.set(row,{date:d,post:row[10],stage:row[3],venue:row[2],from:row[5],previous:current,to:area.to,id:post.id,when:post.when})
  }
- return [...moves.values()].filter(v=>clean(v.from)!==clean(v.to))
+ return [...moves.values()].filter(v=>clean(v.previous)!==clean(v.to))
 }
 
  if(p.v!==2||!Array.isArray(p.notices)||p.notices.length>20||typeof p.latest!=='string'||p.latest<data.latest)return
@@ -128,7 +128,7 @@ async function readMoves(t,base){
    if(body.length>16384)continue
    const raw=JSON.parse(body)
    if(!raw||raw.day!==cnDay(t)||!Number.isSafeInteger(raw.observed)||raw.observed<t-240000&&idx===0||raw.observed>t+120000)continue
-   const p=raw.v===2?fromNotices(base,raw,t):raw
+   const p=raw.v===2?fromNotices(await base,raw,t):raw
    if(p?.v!==1||!Array.isArray(p.moves)||p.moves.length>20)continue
    if(p.moves.length&&p.observed>=(lastMoves?.observed||1))lastMoves=p
    return
@@ -146,10 +146,9 @@ async function sync(manual=false){
     ?'https://kamikita-live.github.io/and/schedule.json':'./schedule.json'
   const t=Date.now(),plan=pollPlan(model.events,t)
   const need=plan.active||model.events.some(e=>watchInterval(e)&&e[0]===cnDay(t)&&phase(e,t).type==='live')
-  const [main]=await Promise.all([
-    readData(endpoint+(plan.active?'?minute='+plan.tick:''),7000).catch(()=>null),
-    need?readMoves(t,model):null
-  ])
+  // Reconstruct the full chain of announcements against the incoming base, not an earlier overlay.
+  const baseRead=readData(endpoint+(plan.active?'?minute='+plan.tick:''),7000).catch(()=>null)
+  const [main]=await Promise.all([baseRead,need?readMoves(t,baseRead.then(data=>data||model)):null])
   if(!main&&!lastMoves)throw Error()
   const next=applyMoves(main||model,lastMoves,t)
   if(!accept(next,model))throw Error()
@@ -160,7 +159,7 @@ async function sync(manual=false){
   const stale=Date.now()-at(model.checked.slice(0,10),model.checked.slice(11))>86400000
   labelUpdate(!main?'同步失败，保留上次记录':stale?'请复核官博':(model.issue||model.partial)?'部分待核实':'云端核对')
   if(changed){
-   if($('modal').open)$('modal').close()
+   if($('modal').open&&!model.events.some(e=>currentMove(e,t)))$('modal').close()
    const previousHome=selected===launchBefore
    if(previousHome)choose(launchDay())
    else draw()
@@ -168,14 +167,15 @@ async function sync(manual=false){
   }
   if(manual)msg(!main&&!changed?'暂时无法同步，请核对官博':changed?'排期已更新':'已读取最新可用排期')
  }catch{labelUpdate('同步失败，保留上次记录');if(manual)msg('暂时无法同步，请核对官博')}
- finally{busy=false;lastRead=Date.now();$('refresh').disabled=false}
+ finally{busy=false;lastRead=Date.now();$('refresh').disabled=false;if(typeof moveAlerts!=='undefined')moveAlerts.check()}
 }
 $('refresh').onclick=()=>sync(true)
 sync()
 function heartbeat(){
  if(document.hidden)return
- if(minuteDrawn!==cnStamp(now()).slice(0,16)&&!$('modal').open&&!document.activeElement.closest('article, #calendar'))draw()
+ if(minuteDrawn!==cnStamp(now()).slice(0,16)&&!$('modal').open&&!$('merchAlert').open&&!document.activeElement.closest('article, #calendar'))draw()
  tick()
+ if($('merchAlert').open&&!busy&&minuteDrawn!==cnStamp(now()).slice(0,16)){minuteDrawn=cnStamp(now()).slice(0,16);moveAlerts.check()}
  if(!offline&&Date.now()-lastRead>=60000&&Date.now()-lastRead>=60000*pollPlan(model.events,now()).pageMinutes)sync()
 }
 setInterval(heartbeat,1000)

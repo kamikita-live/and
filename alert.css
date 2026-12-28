@@ -1,0 +1,54 @@
+/* Temporary sale location alert, in the calendar's original blue and amber. */
+#merchAlert{width:min(384px,calc(100vw - 36px));max-width:none;max-height:calc(100dvh - 32px);padding:22px 21px 21px;border-radius:26px;box-shadow:0 20px 58px #090f333b;background:linear-gradient(180deg,#fff6e5 0,#fff 38%);text-align:center;color:var(--ink);overflow-wrap:anywhere}
+#merchAlert::backdrop{background:#0d173a87;backdrop-filter:blur(2.4px);-webkit-backdrop-filter:blur(2.4px)}
+.moveBell{display:block;width:90px;height:67px;margin:0 auto 9px}
+.bellInner{transform-origin:47px 18px;transform:rotate(9deg)}
+#moveTitle{font-size:24px;line-height:1.34;font-weight:760;letter-spacing:.025em}
+.moveMeta{font-size:14px;display:flex;align-items:baseline;gap:4px 10px;justify-content:center;flex-wrap:wrap;margin:6px 0 18px;line-height:1.5;color:#586584}
+.moveMeta strong{font-weight:550}
+#moveClock{white-space:nowrap;font-size:13px;font-variant-numeric:tabular-nums;display:inline-flex;gap:10px;align-items:center;color:#677292}
+#moveClock:before{content:"";background:#a3adc2;width:3px;height:3px;border-radius:50%}
+#movePath{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1.24fr);align-items:center;padding:16px 8px;gap:4px;background:linear-gradient(105deg,#fff7e9,#fff2da);border:1px solid #ffdfa8;border-radius:17px}
+#movePath>div{display:grid;gap:5px;align-content:center;justify-items:center;min-width:0}
+#movePath>div>span{font-size:13px;letter-spacing:.04em;color:#80644a;line-height:1.4}
+#movePath .icon{width:26px;height:26px;color:#e89340;justify-self:center}
+#movePath .moveNew span{color:#ac4304;font-weight:650}
+#moveFrom{color:#826f5d;font-size:20px;font-weight:540;text-decoration-color:#947d69;text-decoration-thickness:1.5px;line-height:1.35}
+#moveTo{color:#bb4400;font-size:clamp(25px,7.6vw,32px);line-height:1.18;letter-spacing:.015em;font-weight:800}
+#movePath.noOrigin{display:block}
+#movePath.noOrigin>:not(.moveNew){display:none}
+#movePath.longArea{display:flex;flex-direction:column;padding:14px;gap:9px}
+#movePath.longArea .moveOld{display:flex;align-items:baseline;gap:8px}
+#movePath.longArea .moveOld span{flex-shrink:0}
+#movePath.longArea .icon{display:none}
+.longArea #moveFrom{font-size:16px}
+.longArea #moveTo{font-size:22px}
+.moveInfo{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;margin:13px -5px 21px;gap:5px 12px;font-size:12.5px;font-weight:460;line-height:1.5;color:#536382}
+.moveInfo>span{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0}
+.moveInfo>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.moveInfo .icon{width:15px;height:15px;color:#7584a1}
+.moveActions{display:grid;grid-template-columns:1fr 1.42fr;gap:10px}
+.moveActions button{min-height:47px;font-size:15px;font-weight:620;border-radius:15px}
+#moveDetails{color:#3c57b4;background:#eef2ff}
+#moveOK{background:linear-gradient(108deg,#4567e3,#354fbd);box-shadow:0 4px 9px #3658ce24}
+#moveOK:focus-visible{outline-offset:2px;outline-width:2px}
+@media(max-width:374px){
+ #merchAlert{padding:18px 15px 16px;width:calc(100vw - 28px)}
+ .moveInfo{font-size:12px;column-gap:7px}
+ #moveFrom{font-size:18px}
+}
+@media(max-height:470px){
+ #merchAlert{padding:12px 18px}
+ .moveBell{display:none}
+ #moveTitle{font-size:21px}
+ .moveMeta,.moveInfo{margin:5px auto 11px}
+ #movePath{padding:9px 6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ #merchAlert[open]{animation:alertUp .24s cubic-bezier(.2,.75,.4,1)}
+ #merchAlert[open]::backdrop{animation:alertShade .17s ease-out}
+ #merchAlert[open] .bellInner{animation:alertBell .66s .13s ease-in-out}
+ @keyframes alertUp{from{opacity:0;transform:translateY(12px) scale(.975)}}
+ @keyframes alertShade{from{opacity:0}}
+ @keyframes alertBell{0%,100%{transform:rotate(9deg)}25%{transform:rotate(-14deg)}50%{transform:rotate(15deg)}75%{transform:rotate(-5deg)}}
+}
