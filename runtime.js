@@ -14,6 +14,127 @@ async function readData(url,timeout){
   return obj
  }finally{clearTimeout(timer)}
 }
+// A temporary official move can arrive before the ordinary Pages sync.
+let lastMoves=null
+function applyMoves(base,packet,t){
+ const day=cnDay(t)
+ if(packet?.v!==1||packet.day!==day||!Number.isSafeInteger(packet.observed)||packet.observed>t+120000||
+    cnDay(packet.observed)!==day||!Array.isArray(packet.moves)||packet.moves.length>20)return base
+ const out=base.events.slice()
+ for(const m of packet.moves){
+  if(!m||m.date!==day||typeof m.id!=='string'||!/^\d{15,19}$/.test(m.id)||
+     typeof m.when!=='string'||!m.when.startsWith(day+' ')||!/^.{10} (?:[01]\d|2[0-3]):[0-5]\d$/.test(m.when)||
+     at(day,m.when.slice(11))>packet.observed+60000||typeof m.to!=='string'||!m.to.trim()||m.to.length>48||
+     /[<>\r\n/:]/.test(m.to)||typeof m.from!=='string'||m.from.length>100)continue
+  const matches=base.events.filter(e=>e[0]===day&&e[10]===m.post&&e[2]===m.venue&&e[3]===m.stage&&!e[11])
+  if(matches.length!==1)continue
+  const e=matches[0],prior=e[13]?.area,win=watchInterval(e)
+  if(!win||packet.observed<win[0]||e[5]===m.to||e[5]!==m.from&&prior?.from!==m.from)continue
+  if(prior&&(prior.when>m.when||prior.when===m.when&&prior.id>=m.id))continue
+  if(base.checked>packet.checked&&base.latest>=m.when&&!base.issue&&!base.partial)continue
+  const next=e.slice()
+  next[5]=m.to
+  next[13]={...e[13],area:{from:e[5],to:m.to,id:m.id,when:m.when}}
+  out[base.events.indexOf(e)]=next
+ }
+ return {...base,events:out}
+}
+function fromNotices(data,p,t){
+ const day=86400000
+const clean=s=>s.normalize('NFKC').replace(/\s+/g,'').toUpperCase()
+const content=s=>s.split('//')[0].normalize('NFKC').split(/https?:/)[0].trim()
+
+function onDay(post,text,events){
+ const base=post.when.slice(0,10)
+ const dates=new Set()
+ if(/本周|下周|昨天|昨日|上周|后续|近期/.test(text)&&!/[月./]\d/.test(text))return
+ for(const m of text.matchAll(/(?:^|[^\d])(?:(20\d\d)年)?(\d{1,2})[月/.](\d{1,2})(?:号|日)?(?!\d)/g)){
+  const options=(m[1]?[+m[1]]:[+base.slice(0,4)-1,+base.slice(0,4),+base.slice(0,4)+1]).map(y=>y+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0'))
+  for(const d of options)if(Math.abs(Date.parse(d)-Date.parse(base))<65*day)dates.add(d)
+ }
+ if(/今日|今天|本日/.test(text))dates.add(base)
+ if(/明天|明日/.test(text))dates.add(new Date(Date.parse(base)+day).toISOString().slice(0,10))
+ if(/后天|后日/.test(text))dates.add(new Date(Date.parse(base)+2*day).toISOString().slice(0,10))
+ if(!dates.size){
+  const only=text.match(/(?:^|[^\d])(\d{1,2})[日号](?!桌|位)/)
+  if(only&&text.match(/\d+[日号]/g)?.length===1){const d=base.slice(0,8)+only[1].padStart(2,'0');if(Math.abs(Date.parse(d)-Date.parse(base))<10*day)dates.add(d)}
+ }
+ if(!dates.size){
+  if(/\d{1,2}[号日]|本周|下周|昨天|昨日|上周|\d[./月]\d/.test(text))return
+  if(!/本场|本次|现场|即将开始|临时|物贩|前特/.test(text))return
+  dates.add(base)
+ }
+ if(dates.size!==1)return
+ const candidates=events.filter(e=>dates.has(e[0])&&!e[11])
+ const title=candidates.filter(e=>e[1]?.length>=3&&!/待宣|待公/.test(e[1])&&clean(text).includes(clean(e[1])))
+ if(title.length===1)return title[0]
+ if(/「|《/.test(text)&&!title.length)return
+ const named=candidates.filter(e=>e[2]&&clean(text).includes(clean(e[2])))
+ const possible=title.length?title:named.length?named:candidates
+ return possible.length===1?possible[0]:undefined
+}
+function areaChange(text,old){
+ const t=text.normalize('NFKC').replace(/物販/g,'物贩')
+  .replace(/(物贩(?:区域|地点|区|位置|场所)?)(?:变更|调整|转场)?[: ]*([^,。;!:\n]{1,15}?)\s*(?:→|->|=>)\s*/,'$1由$2调整至')
+  .replace(/(物贩(?:区域|地点|区|位置|场所)?)(?:转场|调整|变更):\s*(?=[A-Za-z0-9\u4e00-\u9fa5])/,'$1改至')
+ if(!/物贩/.test(t)||/物贩(?:时间)?改为(?:终演后|演后|演出结束后)/.test(t)||/未变更|未调整|无需调整|不变更|不调整|没有变更|并未调整|地点不变|区域不变/.test(t))return
+ if(!/调整|转场|改到|改为|改至|移至|更改|变更|换到|变为|改在|物贩(?:区域|地点|场所|位置|即将开始|区)?[ ,:]*在/.test(t))return
+ if(/可能|预计|暂定|另行|恢复|待定|取消|作废|或将|部分成员|个人物贩|疑似|以现场为准|或在/.test(t))return {review:true}
+ if((t.match(/调整至|调整到|调整为|变更至|变更为|移至|转场到|转场至|改至|改为|改到/g)||[]).length>1)return {review:true}
+ const match=t.match(/物贩(?:区域|位置|地点|场所|摊位|区|即将开始)?[ ,:]*?(?:现已|临时|已|将|现)?\s*(?:(?:从|由|原)\s*([^,。;!\n]{1,22}?)[ ,]*)?(?:调整至|调整为|调整到|变更至|变更为|变更到|更改为|转场至|转场到|改至|改为|改到|改在|移至|换到|变为|在)[: ]*([^,。;!~\n🎁💌]{1,26})(?=$|[,。;!~\n🎁💌])/u)
+ if(!match)return /物贩时间|时间调整/.test(t)&&!/区域|位置|地点|场所|摊位/.test(t)?null:{review:true}
+ const from=match[1]?clean(match[1]):'',to=match[2].trim(),dest=clean(to),original=clean(old)
+ if(dest===original)return
+ if((from&&original&&original!==from&&!original.endsWith(from))||/或|待|请|注意|临时|见图|这里|尚未|不在|另行|变更|调整|^未|为准|[/:?~→]|[0-9]{4,}/.test(dest)||!/^([\u4e00-\u9fffA-Z0-9()·-]{0,18}(?:[A-Z0-9](?:桌|号桌|号位|号摊|摊位|区|区域|厅|馆|楼|层|号)?|场外|场内|大厅|楼梯口|入口|出口|走廊|区|场))$/.test(dest))return {review:true}
+ if(!match[1]&&!/调整|变更|更改|移至|转场|改为|改至|改到|改在|换到/.test(t))return !original||dest.endsWith(original)?{extra:to}:{review:true}
+ return {from:old||match[1]||'',to}
+}
+
+function analyze(events,posts,t){
+ const d=cnDay(t),today=events.filter(e=>e[0]===d&&!e[11])
+ const moves=new Map()
+ for(const post of posts.slice().reverse()){
+  if(!post.when.startsWith(d)||!post.id||!/^\d{15,19}$/.test(post.id))continue
+  const text=content(post.text)
+  if(!/物[贩販]/.test(text)||/日程\s*:|取消演出|活动取消|演出取消|演出延期/.test(text))continue
+  const row=onDay(post,text,today)
+  if(!row||/^(已取消|取消|无物贩|无)$/.test(row[4]))continue
+  const window=watchInterval(row)
+  if(!window||t<window[0]||t>Math.max(window[1]+3*60000,slot(row[0],row[4])?.[1]||0))continue
+  const seen=row[13]?.area
+  if(seen?.when&&(seen.when>post.when||seen.when===post.when&&seen.id>=post.id))continue
+  const current=moves.get(row)?.to??row[5]
+  const area=areaChange(text,current)
+  if(!area?.to)continue
+  moves.set(row,{date:d,post:row[10],stage:row[3],venue:row[2],from:row[5],to:area.to,id:post.id,when:post.when})
+ }
+ return [...moves.values()].filter(v=>clean(v.from)!==clean(v.to))
+}
+
+ if(p.v!==2||!Array.isArray(p.notices)||p.notices.length>20||typeof p.latest!=='string'||p.latest<data.latest)return
+ if(!p.notices.every(n=>typeof n.text==='string'&&n.text.length<=600&&typeof n.when==='string'&&typeof n.id==='string'))return
+ const moves=analyze(data.events,p.notices,t)
+ return {v:1,moves,day:p.day,observed:p.observed,checked:data.checked}
+}
+async function readMoves(t,base){
+ const mirrors=['https://and-live-d8g4lkbzue507aba8-1425674124.ap-shanghai.app.tcloudbase.com/and-merch',
+  'https://and-live-probe.kamikita-live.workers.dev/v1/moves']
+ for(const [idx,url] of mirrors.entries()){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),idx?2300:4400)
+  try{
+   const res=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:ctrl.signal})
+   if(!res.ok)continue
+   const body=await res.text()
+   if(body.length>16384)continue
+   const raw=JSON.parse(body)
+   if(!raw||raw.day!==cnDay(t)||!Number.isSafeInteger(raw.observed)||raw.observed<t-240000&&idx===0||raw.observed>t+120000)continue
+   const p=raw.v===2?fromNotices(base,raw,t):raw
+   if(p?.v!==1||!Array.isArray(p.moves)||p.moves.length>20)continue
+   if(p.moves.length&&p.observed>=(lastMoves?.observed||1))lastMoves=p
+   return
+  }catch{}finally{clearTimeout(timer)}
+ }
+}
 async function sync(manual=false){
  if(busy)return
  if(offline){labelUpdate('离线快照');$('refresh').disabled=true;return}
@@ -23,14 +144,21 @@ async function sync(manual=false){
   // GitHub Actions maintains the shared schedule. Both sites keep an inline fallback.
   const endpoint=location.hostname.endsWith('.tcloudbaseapp.com')
     ?'https://kamikita-live.github.io/and/schedule.json':'./schedule.json'
-  const plan=pollPlan(model.events,Date.now())
-  const next=await readData(endpoint+(plan.active?'?minute='+plan.tick:''),7000)
+  const t=Date.now(),plan=pollPlan(model.events,t)
+  const need=plan.active||model.events.some(e=>watchInterval(e)&&e[0]===cnDay(t)&&phase(e,t).type==='live')
+  const [main]=await Promise.all([
+    readData(endpoint+(plan.active?'?minute='+plan.tick:''),7000).catch(()=>null),
+    need?readMoves(t,model):null
+  ])
+  if(!main&&!lastMoves)throw Error()
+  const next=applyMoves(main||model,lastMoves,t)
+  if(!accept(next,model))throw Error()
   const changed=JSON.stringify([next.events,next.notices])!==JSON.stringify([model.events,model.notices])
   const launchBefore=launchDay()
   model=next
   try{localStorage.setItem(storage,JSON.stringify(model))}catch{}
   const stale=Date.now()-at(model.checked.slice(0,10),model.checked.slice(11))>86400000
-  labelUpdate(stale?'请复核官博':(model.issue||model.partial)?'部分待核实':'云端核对')
+  labelUpdate(!main?'同步失败，保留上次记录':stale?'请复核官博':(model.issue||model.partial)?'部分待核实':'云端核对')
   if(changed){
    if($('modal').open)$('modal').close()
    const previousHome=selected===launchBefore
@@ -38,7 +166,7 @@ async function sync(manual=false){
    else draw()
    notices()
   }
-  if(manual)msg(changed?'排期已更新':'已读取最新可用排期')
+  if(manual)msg(!main&&!changed?'暂时无法同步，请核对官博':changed?'排期已更新':'已读取最新可用排期')
  }catch{labelUpdate('同步失败，保留上次记录');if(manual)msg('暂时无法同步，请核对官博')}
  finally{busy=false;lastRead=Date.now();$('refresh').disabled=false}
 }

@@ -108,3 +108,73 @@ chooser(sample[0])
 chooser('2027-01-01',true)
 assert.deepEqual(calls,[false,true,true,false,false])
 console.log('Calendar tap and same-month refresh OK')
+
+// Isolated fast updates must preserve members, dates, stale data and cancellations.
+{
+ const main={...fresh,events:[[...sample]],latest:'2026-12-27 10:00'}
+ main.events[0][5]='走廊B'
+ main.events[0][13]={absent:['布谷'],early:['冷冷']}
+ const t=when('13:35')
+ const move={date:sample[0],post:sample[10],stage:sample[3],venue:sample[2],from:'走廊B',to:'走廊C',when:sample[0]+' 13:34',id:'1234567890123488'}
+ const packet={v:1,day:sample[0],moves:[move],observed:t,checked:main.checked}
+ const apply=vm.runInNewContext(source+'\n'+sync+'\napplyMoves')
+ const merged=apply(main,packet,t)
+ assert.equal(merged.events[0][5],'走廊C')
+ assert.equal(merged.events[0][13].area.id,move.id)
+ assert.equal(merged.events[0][13].early[0],'冷冷')
+ assert.equal(merged.events[0][13].absent[0],'布谷')
+ assert.equal(main.events[0][5],'走廊B')
+ assert.equal(apply(main,packet,t+86400000).events[0][5],'走廊B')
+ for(const change of [{id:'invalid'},{post:'999999999999999'},{stage:'14:00-14:30'},{venue:'不同场馆'},{date:'2026-12-29'},{from:'走廊A'},{to:'<script>'},{when:sample[0]+' 17:00'}]){
+  assert.equal(apply(main,{...packet,moves:[{...move,...change}]},t).events[0][5],'走廊B')
+ }
+ const canceled=structuredClone(main);canceled.events[0][11]='已取消'
+ assert.equal(apply(canceled,packet,t).events[0][5],'走廊B')
+ assert.equal(apply({...main,checked:sample[0]+' 13:35',latest:move.when},packet,t).events[0][5],'走廊B')
+ for(const hostname of ['kamikita-live.github.io','example.tcloudbaseapp.com']){
+  const nodes={refresh:{},updated:{},modal:{open:false}}
+  const ctx={Date:class extends Date {static now(){return t}},AbortController,setTimeout,clearTimeout,
+   model:main,location:{hostname},offline:false,busy:false,lastRead:0,$:k=>nodes[k],launchDay:()=>sample[0],selected:sample[0],choose:()=>{},notices:()=>{},draw:()=>{},
+   fetch:async(url,opts)=>{
+    assert.equal(opts.credentials,'omit')
+    if(url.endsWith('/and-merch'))return {ok:true,text:async()=>JSON.stringify(packet)}
+    throw Error('Pages temporarily down')
+   }}
+  await vm.runInNewContext(source+'\n'+sync+'\nsync()',ctx)
+  assert.equal(ctx.model.events[0][5],'走廊C')
+  ctx.fetch=async url=>({ok:!url.endsWith('/and-merch'),text:async()=>JSON.stringify(main)})
+  await vm.runInContext('sync()',ctx)
+  assert.equal(ctx.model.events[0][5],'走廊C')
+  ctx.fetch=async url=>({ok:!url.endsWith('/and-merch'),text:async()=>JSON.stringify(canceled)})
+  await vm.runInContext('sync()',ctx)
+  assert.equal(ctx.model.events[0][11],'已取消')
+  assert.equal(ctx.model.events[0][5],'走廊B')
+ }
+ console.log('Fast moves, original source, timestamp checks, both origins, sync failures and cancellation OK')
+}
+
+{
+ const row=[...sample];row[5]='走廊B'
+ const data={...fresh,events:[row],latest:sample[0]+' 10:00'}
+ const stamp=sample[0]+' 13:34',t=when('13:35')
+ const packet={v:2,day:sample[0],latest:stamp,observed:t,notices:[{id:'1234567890123999',when:stamp,text:'本日物贩区域由走廊B调整至走廊C，请知悉'}]}
+ const {applyMoves,fromNotices}=vm.runInNewContext(source+'\n'+sync+'\n;({applyMoves,fromNotices})')
+ const update=fromNotices(data,packet,t)
+ assert.equal(applyMoves(data,update,t).events[0][5],'走廊C')
+ assert.equal(fromNotices({...data,events:[row,row]},packet,t).moves.length,0)
+ assert.equal(fromNotices(data,{...packet,latest:'2026-12-01 12:00'},t),undefined)
+ for(const failFirst of [false,true]){
+  const nodes={refresh:{},updated:{},modal:{open:false}},calls=[]
+  const ctx={Date:class extends Date {static now(){return t}},AbortController,setTimeout,clearTimeout,model:data,location:{hostname:'kamikita-live.github.io'},offline:false,busy:false,lastRead:0,$:k=>nodes[k],launchDay:()=>sample[0],selected:sample[0],choose:()=>{},notices:()=>{},draw:()=>{},
+   fetch:async(url,opts)=>{
+    calls.push(url);assert.equal(opts.credentials,'omit')
+    if(url.endsWith('/and-merch')){if(failFirst)throw Error('timeout');return {ok:true,text:async()=>JSON.stringify(packet)}}
+    if(url.endsWith('/v1/moves'))return {ok:true,text:async()=>JSON.stringify(update)}
+    return {ok:true,text:async()=>JSON.stringify(data)}
+   }}
+  await vm.runInNewContext(source+'\n'+sync+'\nsync()',ctx)
+  assert.equal(ctx.model.events[0][5],'走廊C')
+  assert.equal(calls.some(u=>u.endsWith('/v1/moves')),failFirst)
+ }
+ console.log('Verified public notices, CloudBase priority and KV fallback OK')
+}
