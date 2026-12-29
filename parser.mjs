@@ -26,6 +26,12 @@ function listing(html){
   check(found.size>0,'no-posts')
   return [...found.values()].sort((a,b)=>b.when.localeCompare(a.when))
 }
+export function postImages(html){
+ const article=html.match(/<article class="article-content">([\s\S]*?)<\/article>/)?.[1]||''
+ const grid=article.match(/<div class="image-grid">([\s\S]*?)<\/div>/)?.[1]||''
+ const photos=[...grid.matchAll(/<img\s+src="https?:\/\/wx([1-9])\.sinaimg\.cn\/(?:middle|large)\/([a-zA-Z0-9_-]{12,96}\.(?:jpg|jpeg|webp|png))"/g)]
+ return [...new Set(photos.map(([,n,file])=>n+'/'+file))].slice(0,18)
+}
 function detail(html,post){
   check(html.includes('/news/detail/'+post.id+'.html')&&/class="username">\s*<span>And_Official<\/span>/.test(html)
         &&html.includes('class="pub-time">'+post.when.slice(2)+'</span>'),'source-mismatch')
@@ -192,9 +198,12 @@ async function collect(old,now,get=getPage,fast=false){
   const issues=[]
   await Promise.all(schedules.map(async p=>{
     try{
-      const full=detail(await get(base+'/news/detail/'+p.id+'.html'),p)
+      const html=await get(base+'/news/detail/'+p.id+'.html')
+      const full=detail(html,p)
       const events=rows(full,p)
       check(events.length>0,'empty-schedule')
+      const pics=postImages(html)
+      if(events.length===1&&pics.length)events[0][15]=pics
       sources[p.id]={when:p.when,events}
     }catch(err){issues.push({id:p.id,when:p.when,text:'排期正文暂无法确认，请查看原帖。'})}
   }))
