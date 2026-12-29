@@ -41,7 +41,28 @@ function range(value){
   if(b<=a)return null
   return [a+'-'+b,m[5].trim().replace(/^[(（]|[)）]$/g,'').trim()]
 }
+// Single-show posters often put a short date in prose before the activity label.
+function promoCandidate(text){
+ const t=text.split(/\s+\/\/@/)[0]
+ return /活动\s*[:：]/.test(t)&&/舞台\s*[:：]|地点\s*[:：]/.test(t)&&/\d{1,2}\s*[./月]\s*\d{1,2}/.test(t)
+}
+function normalizePromo(text,post){
+ if(/日程\s*[:：]\s*20\d\d年/.test(text))return text
+ const t=text.split(/\s+\/\/@/)[0], i=t.search(/活动\s*[:：]/)
+ check(i>=0&&t.match(/活动\s*[:：]/g)?.length===1&&t.match(/舞台\s*[:：]/g)?.length===1,'ambiguous-promo')
+ const head=t.slice(0,i).replace(/https?:\/\/\S+/g,'')
+ const dates=[...head.matchAll(/(?<![\d./])(?:(20\d\d)[年./-])?(\d{1,2})\s*[./月]\s*(\d{1,2})(?![\d./])日?/g)]
+ check(dates.length===1,'promo-date')
+ const [,year,m,d]=dates[0], posted=Date.parse(post.when.slice(0,10)), y=+post.when.slice(0,4)
+ const options=(year?[+year]:[y-1,y,y+1]).filter(a=>{
+   const day=Date.UTC(a,+m-1,+d)
+   return day>=posted-7*86400000&&day<posted+120*86400000
+ })
+ check(options.length===1,'promo-year')
+ return '日程：'+options[0]+'年'+m+'月'+d+'日\n'+t.slice(i)
+}
 function rows(text,post){
+  text=normalizePromo(text,post)
   const result=[]
   const blocks=text.split(/日程\s*[：:]/).slice(1)
   check(blocks.length>0&&blocks.length<=20,'schedule-format')
@@ -154,17 +175,17 @@ async function collect(old,now,get=getPage,fast=false){
   const sources={...old?.sources}
   if(!sources[seedId])sources[seedId]={when:'2026-12-22 13:53',events:SEED.events}
   const cutoff=cn(now-24*day),today=cn(now).slice(0,10)
-  const schedules=list.filter(p=>isSchedule(p.text)&&(p.when>=cutoff||sources[p.id]?.events.some(e=>e[0]>=today)))
+  const schedules=list.filter(p=>(isSchedule(p.text)||promoCandidate(p.text))&&(p.when>=cutoff||sources[p.id]?.events.some(e=>e[0]>=today)))
     .filter(p=>!fast||!sources[p.id]||sources[p.id].events.some(e=>e[0]===today)).slice(0,8)
   // Preserve dated bulletins after they leave the footer. A corrected post supersedes the same ID.
   const history=new Map([...(old?.bulletins||[]),...(old?.notices||[])].filter(p=>!p.text.includes('排期正文暂无法确认')).map(p=>[p.id,p]))
   for(const p of list){
     history.delete(p.id)
-    if(p.when>=cutoff&&!archive.sources[p.id]&&!isSchedule(p.text)&&/本次演出/.test(p.text)){
+    if(p.when>=cutoff&&!archive.sources[p.id]&&!isSchedule(p.text)&&!promoCandidate(p.text)&&/本次演出/.test(p.text)){
       const brief=shortSchedule(p)
       if(brief&&(!sources[p.id]||sources[p.id].brief))sources[p.id]=brief
     }
-    if(!isSchedule(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,5}(?:出席|参加|出演)|前特|前置特典|演出前物贩|舞台前物贩|请假|正常出席|恢复出席|暂停演出|恢复演出|演出情报|舞台[:：]|物[贩販].{0,22}(?:在|移至|转场|换到|变为|改|[:：])|本次演出/.test(p.text.split('//')[0]))history.set(p.id,p)
+    if(!isSchedule(p.text)&&!promoCandidate(p.text)&&/取消|改期|延期|缺席|变更|调整|无法.{0,5}(?:出席|参加|出演)|前特|前置特典|演出前物贩|舞台前物贩|请假|正常出席|恢复出席|暂停演出|恢复演出|演出情报|舞台[:：]|物[贩販].{0,22}(?:在|移至|转场|换到|变为|改|[:：])|本次演出/.test(p.text.split('//')[0]))history.set(p.id,p)
   }
   const bulletins=[...history.values()].sort((a,b)=>b.when.localeCompare(a.when))
   const notices=bulletins.filter(p=>p.when>=cn(now-8*day)).slice(0,10)
