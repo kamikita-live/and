@@ -3,16 +3,55 @@ notices()
 function labelUpdate(prefix){
  $('updated').textContent=prefix+' · '+model.checked
 }
-async function readData(url,timeout){
+async function readData(url,timeout,wrapped=false){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout)
  try{
   const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal,redirect:'error'})
   if(!r.ok)throw Error()
   const body=await r.text()
   if(body.length>1500000)throw Error()
-  const obj=JSON.parse(body);if(!accept(obj,model))throw Error()
+  const parsed=JSON.parse(body),obj=wrapped?(parsed.v===1?parsed.schedule:null):parsed
+  if(!accept(obj,model))throw Error()
   return obj
  }finally{clearTimeout(timer)}
+}
+// Only two fixed origins participate. Page views read one shared static
+// object. They cannot start a function or trigger a check of the upstream.
+function cloudFrame(home){
+ return new Promise((resolve,reject)=>{
+  const frame=document.createElement('iframe')
+  frame.hidden=true;frame.tabIndex=-1;frame.referrerPolicy='no-referrer'
+  frame.title='排期同步'
+  const timer=setTimeout(()=>finish(null),5000)
+  function finish(obj){
+   clearTimeout(timer)
+   window.removeEventListener('message',read)
+   frame.remove()
+   if(obj&&accept(obj,model))resolve(obj)
+   else reject(Error('mirror'))
+  }
+  function read(e){
+   if(e.origin===home&&e.source===frame.contentWindow&&e.data?.type==='and-schedule-v1')finish(e.data.schedule)
+  }
+  window.addEventListener('message',read)
+  frame.onerror=()=>finish(null)
+  frame.src=home+'/and/feed/bridge.html?v=1'
+  document.body.append(frame)
+ })
+}
+async function ordinarySchedule(endpoint,t){
+ const home='https://and-live-d8g4lkbzue507aba8-1425674124.tcloudbaseapp.com'
+ let cloud
+ try{
+  if(location.origin===home)cloud=await readData('./feed/current.json?slot='+Math.floor(t/60000),5000,true)
+  else if(location.origin==='https://kamikita-live.github.io')cloud=await cloudFrame(home)
+  if(cloud&&!cloud.partial&&!cloud.issue&&t-at(cloud.checked.slice(0,10),cloud.checked.slice(11))<=22*60000)return cloud
+ }catch{}
+ try{
+  const backup=await readData(endpoint,7000)
+  if(!cloud||backup.checked>cloud.checked)return backup
+ }catch{}
+ return cloud||null
 }
 // A temporary official move can arrive before the ordinary Pages sync.
 let lastMoves=null
@@ -141,13 +180,13 @@ async function sync(manual=false){
  busy=true;$('refresh').disabled=true
  if(manual)$('updated').textContent='正在核对排期…'
  try{
-  // GitHub Actions maintains the shared schedule. Both sites keep an inline fallback.
+  // Tencent checks the feed. GitHub Pages and the embedded data are fallbacks.
   const endpoint=location.hostname.endsWith('.tcloudbaseapp.com')
     ?'https://kamikita-live.github.io/and/schedule.json':'./schedule.json'
   const t=Date.now(),plan=pollPlan(model.events,t)
   const need=plan.active||model.events.some(e=>watchInterval(e)&&e[0]===cnDay(t)&&phase(e,t).type==='live')
   // Reconstruct the full chain of announcements against the incoming base, not an earlier overlay.
-  const baseRead=readData(endpoint+(plan.active?'?minute='+plan.tick:''),7000).catch(()=>null)
+  const baseRead=ordinarySchedule(endpoint+(plan.active?'?minute='+plan.tick:''),t)
   const [main]=await Promise.all([baseRead,need?readMoves(t,baseRead.then(data=>data||model)):null])
   if(!main&&!lastMoves)throw Error()
   const next=applyMoves(main||model,lastMoves,t)
