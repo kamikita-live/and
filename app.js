@@ -57,6 +57,72 @@ $('modal').addEventListener('click',e=>{
  if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()
 })
 $('modal').onclose=()=>{$('dialogBody').replaceChildren()}
+// The cross-year show's two images were checked against the original post.
+// Unknown albums stay in post order without guessing which one is the timetable.
+const verifiedArt=['1/008Yf5b3gy1ikhmj73o5jj31jk3e7u0y.jpg','3/008Yf5b3gy1ikhmj6dkfyj31jk3e7kjl.jpg']
+function eventAlbum(e){
+ const known=e[10]==='5381436431666901'&&e[0]==='2026-12-31'
+ const pics=e[15]??(known?verifiedArt:null)
+ if(!Array.isArray(pics)||!pics.length||pics.length>18||!pics.every(k=>typeof k==='string'&&/^[1-9]\/[A-Za-z0-9_-]{12,96}\.(?:jpg|jpeg|png|webp)$/.test(k)))return
+ const verified=known&&pics.length===2&&pics.every((v,i)=>v===verifiedArt[i])
+ const imgs=pics.map((key,i)=>{
+  const [host,file]=key.split('/')
+  const src=size=>'https://wx'+host+'.sinaimg.cn/'+size+'/'+file
+  const local='https://and-live-d8g4lkbzue507aba8-1425674124.tcloudbaseapp.com/and/media/5381436431666901/'
+  const list=(name,size)=>verified?[local+name+'.jpg',src(size)]:[src(size)]
+  return {label:verified?['活动海报','全场时间表'][i]:'配图 '+(i+1),thumb:list(i?'schedule':'cover','middle'),full:list(i?'table':'poster','large')}
+ })
+ return {verified,imgs}
+}
+function loadArt(img,urls,fail){
+ const queue=[...urls]
+ img.referrerPolicy='no-referrer'
+ function next(){
+  if(queue.length){img.src=queue.shift();return}
+  img.onerror=null
+  fail()
+ }
+ img.onerror=next;next()
+}
+function openAlbum(e,album,i){
+ const {imgs,verified}=album, art=imgs[i]
+ const body=modal(verified?art.label:dateLabel(e[0])+' · 活动配图','pairViewer')
+ const bar=node(body,'div','','pairBar'),tabs=node(bar,'div','','pairTabs')
+ let active
+ imgs.forEach(({label},index)=>{
+   const tab=btn(tabs,label,'',()=>{if(i!==index)openAlbum(e,album,index)})
+   tab.setAttribute('aria-pressed',String(i===index))
+   if(i===index)active=tab
+ })
+ const view=node(body,'div','','pairStage')
+ const im=node(view,'img')
+ im.alt=e[1]+' · '+art.label
+ im.draggable=false
+ const zoom=btn(bar,'放大','pairZoom',()=>toggle(), 'zoom')
+ function toggle(){
+   const large=view.classList.toggle('enlarge')
+   zoom.lastChild.textContent=large?'还原':'放大'
+   zoom.setAttribute('aria-pressed',String(large))
+   requestAnimationFrame(()=>{view.scrollLeft=(view.scrollWidth-view.clientWidth)/2})
+ }
+ im.onclick=toggle
+ loadArt(im,art.thumb,()=>{im.hidden=true})
+ const full=new Image()
+ full.onload=()=>{im.onerror=null;im.hidden=false;im.src=full.src}
+ loadArt(full,art.full,()=>{
+   if(!body.contains(view))return
+   const tip=node(view,'p','高清图暂时无法加载，','pairTip')
+   link(tip,'查看官博原帖',postLink(e[10]),true)
+ })
+ tabs.scrollLeft=active.offsetLeft-tabs.offsetLeft-8
+}
+function albumCover(content,e,album){
+ const b=btn(content,'','posterbtn pairThumb',()=>openAlbum(e,album,0),null,'查看'+album.imgs[0].label)
+ const im=node(b,'img');im.alt=album.imgs[0].label;im.loading='lazy'
+ loadArt(im,album.imgs[0].thumb,()=>{im.remove();b.classList.add('noCover')})
+ const mark=node(b,'span',album.verified?'海报':'配图')
+ mark.append(ico('zoom'))
+}
 function photo(e){
  const p=modal(e[1]+' · '+dateLabel(e[0]),'photo')
  const im=node(p,'img');im.alt='演出海报';im.src='optimized/poster-'+e[8]+'.webp'
@@ -208,7 +274,9 @@ function renderEvent(e,p){
   }else if(people)node(tags,'span',people,'tag'+(people.includes('缺席')?' warn':'')).prepend(ico('people'))
   if(outfit)node(tags,'span',outfit,'tag pink').prepend(ico('look'))
  }
- if(pic){
+ const album=eventAlbum(e)
+ if(album)albumCover(content,e,album)
+ else if(pic){
   const button=btn(content,'','posterbtn',()=>photo(e),null,'查看'+day+'演出海报')
   const img=node(button,'img');img.alt=title+' 海报';img.loading='lazy';img.src='optimized/poster-'+pic+'.webp'
   img.onerror=()=>{img.onerror=null;img.src=pic+'.jpg'}
@@ -227,6 +295,7 @@ function renderEvent(e,p){
   node(col,'b',showTime(s))
   if(showPlace)node(col,'small',printArea(stall),'stallLine')
  }
+ if(album&&album.imgs.length>1)btn(card,album.verified?'查看全场时间表':'查看活动配图（'+album.imgs.length+'）','pairLink',()=>openAlbum(e,album,album.verified?1:0),'time')
  const actions=node(card,'div','','actions'),links=node(actions,'div')
  link(links,'排期原帖',postLink(post),true)
  if(change)link(links,status?'变更公告':'补充原帖',postLink(change),true)
