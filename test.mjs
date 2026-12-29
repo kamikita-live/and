@@ -71,3 +71,10 @@ const matching={when:'2026-12-22 15:00',events:[example.events[0].map((v,i)=>i==
 assert.equal(withHistory({a:example,b:matching},[]).filter(e=>e[0]==='2027-01-01').length,1)
 console.log('Verified archive, future previews, rollover, and short posts OK')
 await import('./test-alert.mjs')
+
+const promoPost={id:'5381436431666901',when:'2026-12-29 12:18'}
+const promoText='12.31 上海，来偶像之夜和我们一起跨年吧！\n📅活动：【2026偶像之夜 in 上海】http://t.cn/AXQDl1K5\n地点：新世界城\n⏰舞台：17:20-17:40\n🎁物贩：18:00-19:30\n💃出席成员：全员\n👗衣装：公式服'
+const promoRow=rows(promoText,promoPost)[0]
+assert.deepEqual(promoRow.slice(0,5),['2026-12-31','【2026偶像之夜 in 上海】','新世界城','17:20-17:40','18:00-19:30'])
+assert.equal(rows(promoText.replace('12.31','1月2日'),promoPost)[0][0],'2027-01-02')
+for(const date of ['12.31、1.1','2月30日',''])assert.throws(()=>rows(promoText.replace('12.31',date),promoPost))
