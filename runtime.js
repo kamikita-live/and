@@ -1,3 +1,4 @@
+model=visibleSchedule(model)
 choose(launchDay())
 notices()
 function labelUpdate(prefix){
@@ -12,8 +13,35 @@ async function readData(url,timeout,wrapped=false){
   if(body.length>1500000)throw Error()
   const parsed=JSON.parse(body),obj=wrapped?(parsed.v===1?parsed.schedule:null):parsed
   if(!accept(obj,model))throw Error()
-  return obj
+  return visibleSchedule(obj)
  }finally{clearTimeout(timer)}
+}
+// Older cached snapshots and older producers may contain the promo and
+// weekly listing separately. Merge only a shared activity link + stage slot,
+// before evaluating live notices so a change has exactly one target.
+function visibleSchedule(data){
+ const slots=new Map(),events=[]
+ for(const e of data.events){
+  const eligible=/^https:\/\/t\.cn\/[A-Za-z0-9]+$/.test(e[9])&&/^\d{15,19}$/.test(e[10])&&/^\d\d:\d\d-\d\d:\d\d$/.test(e[3])
+  const key=eligible&&[e[0],e[3],e[9],e[14]||''].join('|')
+  if(!key||!slots.has(key)){
+   if(key)slots.set(key,events.length)
+   events.push(e);continue
+  }
+  const index=slots.get(key),prior=events[index]
+  if(prior[10]===e[10]){events.push(e);continue}
+  const [prev,recent]=prior[10].padStart(19,'0')<e[10].padStart(19,'0')?[prior,e]:[e,prior]
+  const row=recent.slice()
+  if(!row[11]&&!prev[11]&&!row[12]){
+   if(!row[5]&&row[4]===prev[4])row[5]=prev[5]
+   if(!row[15]?.length&&!row[8]&&(Array.isArray(prev[15])||prev[8])){
+    if(Array.isArray(prev[15]))row[15]=prev[15].slice()
+    row[8]=prev[8];row[12]=recent[10];row[10]=prev[10]
+   }
+  }
+  events[index]=row
+ }
+ return events.length===data.events.length?data:{...data,events}
 }
 // Only two fixed origins participate. Page views read one shared static
 // object. They cannot start a function or trigger a check of the upstream.
@@ -27,7 +55,7 @@ function cloudFrame(home){
    clearTimeout(timer)
    window.removeEventListener('message',read)
    frame.remove()
-   if(obj&&accept(obj,model))resolve(obj)
+   if(obj&&accept(obj,model))resolve(visibleSchedule(obj))
    else reject(Error('mirror'))
   }
   function read(e){
