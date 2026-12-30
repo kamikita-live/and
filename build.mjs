@@ -21,7 +21,7 @@ for(const [token,value] of [['/*CSS*/',read('style.css')+'\n'+read('alert.css')]
 }
 new vm.Script([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n'))
 assert.ok(html.indexOf('id="calendar"')>0&&html.indexOf('id="calendar"')<html.indexOf('id="events"'))
-assert.ok(!html.includes('navigator.share')&&html.includes('复制日程')&&!html.includes('BEGIN:VCALENDAR')&&!html.includes('下载日历文件')&&html.includes('https://kamikita-live.github.io/and/schedule.json'))
+assert.ok(!html.includes('分享排期')&&!html.includes('打开手机日历')&&html.includes('复制日程')&&!html.includes('BEGIN:VCALENDAR')&&!html.includes('下载日历文件')&&html.includes('https://kamikita-live.github.io/and/schedule.json'))
 assert.ok(!/localMode|timeMode|phoneFrame|localhost|127\.0\.0\.1|分享长图|gridTab|listTab|fileAssets|clockDiff/.test(html))
 fs.mkdirSync('public',{recursive:true})
 fs.writeFileSync('public/index.html',html)
