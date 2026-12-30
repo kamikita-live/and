@@ -99,15 +99,54 @@ function rows(text,post){
   }
   return result
 }
+// A single-show promo and the weekly bill can use different titles and
+// abbreviations. Require an actual matching stage slot, never just a date.
+function venueKey(s){
+  return s.normalize('NFKC').toUpperCase().replace(/[\s,，·]/g,'')
+    .replace(/[一二三四五六七八九](?=号[馆厅])/g,n=>'零一二三四五六七八九'.indexOf(n))
+    .replace(/\d{1,2}(?:F|楼|层)(?=.{0,16}\d+号[馆厅])/g,'')
+}
+function sameSlot(a,b){
+  if(a[0]!==b[0]||a[3]!==b[3]||!/^\d\d:\d\d-\d\d:\d\d$/.test(a[3])|| (a[14]||'')!==(b[14]||''))return false
+  const x=venueKey(a[2]),y=venueKey(b[2])
+  if(x===y)return true
+  const sameLink=a[9]&&a[9]===b[9]&&/^https:\/\/t\.cn\//.test(a[9])
+  if(sameLink)return true
+  // Without a shared link, allow the long street address to precede the
+  // same specific venue and hall. A common building name alone is too weak.
+  return Math.min(x.length,y.length)>=6&&/\d+号[馆厅]$/.test(x)&&
+    (x.endsWith(y)||y.endsWith(x))&&a[4]===b[4]&&/^\d\d:\d\d-/.test(a[4])
+}
+function keepShowArt(row,older){
+  if(!older||row[11]||older[11]||row[12])return
+  if(!row[9])row[9]=older[9]
+  if(!row[5]&&row[4]===older[4])row[5]=older[5]
+  if(!row[15]?.length&&!row[8]&&(older[15]?.length||older[8])){
+    // The poster's original post stays attached to its images. The newer
+    // weekly post is the supplementary source for stage and merch details.
+    if(older[15]?.length)row[15]=older[15].slice()
+    row[8]=older[8]
+    if(row[10]!==older[10]){row[12]=row[10];row[10]=older[10]}
+  }
+}
 function merge(sources,notices){
   const items=new Map()
   // Each post is an atomic revision. Re-reading an edited post replaces its old dates.
   for(const post of Object.values(sources).sort((a,b)=>a.when.localeCompare(b.when))){
     for(const e of post.events){
       const row=e.slice(), key=row[0]+'|'+row[2].replace(/\s/g,'')+'|'+row[3]
-      const same=[...items].filter(([,v])=>v.row[0]===row[0]&&v.row[2]===row[2]&&v.row[1]===row[1]&&v.when!==post.when)
-      if(same.length===1&&!post.events.some(x=>x!==e&&x[0]===e[0]&&x[2]===e[2]&&x[1]===e[1]))items.delete(same[0][0])
-      items.set(key,{row,when:post.when})
+      const entries=[...items].filter(([,v])=>v.row[0]===row[0]&&v.post!==post)
+      const matches=entries.filter(([,v])=>sameSlot(v.row,row))
+      const same=entries.filter(([,v])=>v.row[2]===row[2]&&v.row[1]===row[1]&&v.when!==post.when)
+      const exact=items.get(key)
+      if(exact)keepShowArt(row,exact.row)
+      else if(matches.length===1&&!post.events.some(x=>x!==e&&sameSlot(x,row))){
+        keepShowArt(row,matches[0][1].row)
+        items.delete(matches[0][0])
+      }else if(!matches.length&&same.length===1&&!post.events.some(x=>x!==e&&x[0]===e[0]&&x[2]===e[2]&&x[1]===e[1])){
+        items.delete(same[0][0])
+      }
+      items.set(key,{row,when:post.when,post})
     }
   }
   for(const notice of notices.slice().reverse()){
