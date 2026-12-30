@@ -36,15 +36,11 @@ function link(p,label,href,icon=false){
 const sortRows=()=>[...model.events].sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]))
 const byMonth=()=>sortRows().filter(e=>e[0].startsWith(month))
 const offline=location.protocol==='file:'
-const calendarLink=new URL('./',location.href).href
 const storage='and:8219237641:schedule:v1'
 let model=snapshot,expanded=new Set(),selected,month,timers=[],nextShow=null,minuteDrawn='',lastRead=0,busy=false,toastTimer
 if(!offline)try{const cached=JSON.parse(localStorage.getItem(storage));if(accept(cached,model))model=cached}catch{}
 const now=()=>Date.now()
 function msg(text){clearTimeout(toastTimer);$('toast').textContent=text;toastTimer=setTimeout(()=>$('toast').textContent='',2600)}
-async function clip(s){
- try{await navigator.clipboard.writeText(s);msg('已复制')}catch{prompt('请长按复制',s)}
-}
 function modal(title,cls=''){
  const d=$('modal');d.className=cls;$('dialogTitle').textContent=title
  const el=$('dialogBody');el.replaceChildren()
@@ -129,77 +125,26 @@ function photo(e){
  const full=new Image();full.onload=()=>im.src=full.src;full.onerror=()=>node(p,'p','高清图未加载，可稍后重试。')
  full.src=e[8]+'.jpg'
 }
-async function copySchedule(e,button,container){
+async function copySchedule(e,button){
  const text=calendarText(e)
+ if(!text)return
  try{
   await navigator.clipboard.writeText(text)
   if(!button.isConnected)return
-  button.replaceChildren(ico('copy'),'已复制')
-  if(!container)setTimeout(()=>{
-   if(button.isConnected)button.replaceChildren(ico('copy'),'复制日程')
-  },1800)
+  button.textContent='已复制'
+  setTimeout(()=>{if(button.isConnected)button.textContent='复制日程'},1800)
  }catch{
   if(!button.isConnected)return
-  const p=container||modal('复制日程','calendarSheet')
-  let box=p.querySelector('textarea')
-  if(!box){
-   box=node(p,'textarea')
-   box.readOnly=true;box.setAttribute('aria-label','长按复制日程')
-   box.value=text;box.rows=7
-  }
+  const p=modal('复制日程','calendarSheet')
+  const box=node(p,'textarea')
+  box.readOnly=true;box.setAttribute('aria-label','长按复制日程')
+  box.value=text;box.rows=7
   box.focus();box.select()
-  if(container)button.replaceChildren(ico('copy'),'请长按复制')
  }
-}
-function calendarSheet(e,platform){
- if(!calendarRange(e))return
- const p=modal('加入日历','calendarSheet')
- node(p,'h3',e[1]);node(p,'p',e[0]+'  周'+week(e[0])+' · '+e[2])
- const summary=node(p,'div','','notice')
- node(summary,'span','舞台　'+showTime(e[3]))
- node(summary,'span','物贩　'+showTime(e[4])+(e[5]?' · '+e[5]:''))
- const url=nativeCalendar(e,platform)
- const copy=btn(p,'复制日程',url?'altShare':'primary',()=>copySchedule(e,copy,p),'copy')
- if(!url)return
- const ios=platform==='ios'
- const launch=btn(p,ios?'复制并打开日历':'打开手机日历','primary',async()=>{
-  if(ios){
-   try{await navigator.clipboard.writeText(calendarText(e))}
-   catch{launch.hidden=true;copy.className='primary';return copySchedule(e,copy,p)}
-   if(!launch.isConnected||!$('modal').open)return
-  }
-  // Never redirect to another web page when the OS has no handler.
-  const finish=()=>{
-   clearTimeout(timer)
-   document.removeEventListener('visibilitychange',finish)
-   window.removeEventListener('pagehide',finish)
-   launch.disabled=false
-  }
-  const stayHere=()=>{
-   finish()
-   if(!launch.isConnected||document.hidden||!$('modal').open)return
-   launch.hidden=true
-   copy.className='primary'
-   if(ios)copy.replaceChildren(ico('copy'),'已复制日程')
-   copy.focus({preventScroll:true})
-  }
-  launch.disabled=true
-  const timer=setTimeout(stayHere,1900)
-  document.addEventListener('visibilitychange',finish)
-  window.addEventListener('pagehide',finish)
-  try{location.assign(url)}catch{stayHere()}
- },'cal')
- p.insertBefore(launch,copy)
 }
 function calendarActions(tools,e){
- const platform=calendarPlatform(navigator)
- const scheduled=calendarRange(e)
- if(scheduled&&platform==='copy'){
-  const copy=btn(tools,'复制日程','add',()=>copySchedule(e,copy),'copy')
-  return
- }
- btn(tools,'','iconbtn',()=>clip(copySummary(e)),'copy','复制场次')
- if(scheduled)btn(tools,'加入日历','add',()=>calendarSheet(e,platform),'add')
+ if(!calendarRange(e))return
+ const copy=btn(tools,'复制日程','add',()=>copySchedule(e,copy))
 }
 const dayWord=(d,t)=>'周'+week(d)+(d===cnDay(t)?' · 今天':d===dayShift(cnDay(t),1)?' · 明天':'')
 const eventKey=e=>JSON.stringify([e[0],e[1],e[2],e[3],e[10]])
