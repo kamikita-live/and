@@ -10,7 +10,10 @@ data.archiveNotes=archive.notes
 const valid=vm.runInNewContext(read('core.js')+'\nvalidSnapshot')
 assert.ok(valid(data),'Invalid calendar snapshot')
 const json=JSON.stringify(data).replaceAll('<','\\u003c')
-const js=['core.js','app.js','share.js','move-alert.js','runtime.js'].map(read).join('\n;\n')
+const js=['core.js','app.js','move-alert.js','runtime.js'].map(name=>{
+ const code=read(name)
+ return name==='core.js'?code.replace(/function copySummary[\s\S]*?(?=function calendarText)/,'').replace(/function calendarPlatform[\s\S]*?(?=function orderedRows)/,''):code
+}).join('\n;\n')
 let html=read('calendar.html')
 for(const [token,value] of [['/*CSS*/',read('style.css')+'\n'+read('alert.css')],['/*JS*/',js],['/*SNAPSHOT*/',json]]){
  assert.equal(html.split(token).length,2)
@@ -18,7 +21,7 @@ for(const [token,value] of [['/*CSS*/',read('style.css')+'\n'+read('alert.css')]
 }
 new vm.Script([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n'))
 assert.ok(html.indexOf('id="calendar"')>0&&html.indexOf('id="calendar"')<html.indexOf('id="events"'))
-assert.ok(html.includes('打开手机日历')&&html.includes('复制日程')&&!html.includes('BEGIN:VCALENDAR')&&!html.includes('下载日历文件')&&html.includes('https://kamikita-live.github.io/and/schedule.json'))
+assert.ok(!html.includes('navigator.share')&&html.includes('复制日程')&&!html.includes('BEGIN:VCALENDAR')&&!html.includes('下载日历文件')&&html.includes('https://kamikita-live.github.io/and/schedule.json'))
 assert.ok(!/localMode|timeMode|phoneFrame|localhost|127\.0\.0\.1|分享长图|gridTab|listTab|fileAssets|clockDiff/.test(html))
 fs.mkdirSync('public',{recursive:true})
 fs.writeFileSync('public/index.html',html)
