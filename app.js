@@ -418,3 +418,30 @@ function notices(){
   a.append(post.text.slice(0,160)+(post.text.length>160?'…':''))
  }
 }
+
+async function sharePage(){
+ const button=this
+ if(button.disabled)return
+ const url=location.origin+location.pathname
+ button.disabled=true
+ try{
+  if(typeof navigator.share==='function'){
+   try{
+    await navigator.share({title:'And& · 演出日历',url})
+    return
+   }catch(err){if(err?.name==='AbortError')return}
+  }
+  try{
+   await navigator.clipboard.writeText(url)
+   button.replaceChildren('链接已复制')
+   setTimeout(()=>button.replaceChildren(ico('share'),'分享链接'),1800)
+  }catch{
+   const box=node(modal('复制链接','calendarSheet'),'textarea')
+   box.readOnly=true
+   box.value=url
+   box.setAttribute('aria-label','长按复制链接')
+   box.focus();box.select()
+  }
+ }finally{button.disabled=false}
+}
+btn(document.querySelector('.navlinks'),'分享链接','primary',sharePage,'share')
