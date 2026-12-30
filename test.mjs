@@ -78,3 +78,30 @@ const promoRow=rows(promoText,promoPost)[0]
 assert.deepEqual(promoRow.slice(0,5),['2026-12-31','【2026偶像之夜 in 上海】','新世界城','17:20-17:40','18:00-19:30'])
 assert.equal(rows(promoText.replace('12.31','1月2日'),promoPost)[0][0],'2027-01-02')
 for(const date of ['12.31、1.1','2月30日',''])assert.throws(()=>rows(promoText.replace('12.31',date),promoPost))
+
+// Two announcements for one performance, plus a different show that evening.
+{
+ const cover=promoRow.slice()
+ cover[2]='上海市黄浦区南京西路2-68号新世界城12F  聚一场8号馆'
+ cover[15]=['1/officialPoster123.jpg','3/officialTable123.jpg']
+ const week=['2026-12-31','偶像之夜','新世界城聚一场八号馆','17:20-17:40','18:00-19:30','场外D','全员出席','公式服',0,cover[9],'5381869447155464','']
+ const night=['2026-12-31','尚音嘉年华','溧阳路611号1933老场坊','21:05-21:25','21:40-22:40','','全员出席','公式服',0,'https://t.cn/AX8iBDaI',week[10],'']
+ const combine=(prior,next)=>merge({b:{when:'2026-12-30 16:58',events:next},a:{when:'2026-12-29 12:18',events:[prior]}},[])
+ const result=combine(cover,[week,night])
+ assert.equal(result.length,2)
+ assert.equal(result[0][5],'场外D')
+ assert.equal(result[0][10],cover[10])
+ assert.equal(result[0][12],week[10])
+ assert.deepEqual(result[0][15],cover[15])
+ assert.deepEqual(result[1],night)
+ assert.equal(week[12],undefined)
+ const variant=changes=>Object.assign(week.slice(),changes)
+ assert.equal(combine(cover,[variant({9:''})]).length,1)
+ assert.equal(combine(cover,[variant({2:'新世界城聚一场九号馆',9:''})]).length,2)
+ assert.equal(combine(cover,[variant({0:'2027-01-01'})]).length,2)
+ assert.equal(combine(cover,[variant({3:'20:00-20:20'})]).length,2)
+ assert.equal(combine(cover,[variant({2:'另一种地址写法'})]).length,1)
+ assert.equal(combine(cover,[variant({5:'场外E'})])[0][5],'场外E')
+ assert.equal(combine(week,[cover])[0][5],'场外D')
+ console.log('OK: promo + weekly listing merged, poster and both source IDs kept, other slots retained')
+}
