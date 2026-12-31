@@ -446,6 +446,107 @@ async function sharePage(){
 }
 btn(document.querySelector('.navlinks'),'分享链接','primary',sharePage,'share')
 
+// Link policy is pure. App launches only from a real tap on a link.
+function profileRoutes(uid,ua) {
+ if(!/^\d{10}$/.test(uid))throw TypeError('Invalid member UID')
+ const desktop='https://weibo.com/u/'+uid
+ const web='https://m.weibo.cn/u/'+uid
+ const app='sinaweibo://userinfo?uid='+uid
+ const intent='intent://userinfo?uid='+uid+'#Intent;scheme=sinaweibo;package=com.sina.weibo;S.browser_fallback_url='+encodeURIComponent(web)+';end'
+ if(/MicroMessenger|WeChat|Weibo|MQQBrowser|\bQQ\/|AlipayClient|DingTalk|\bwv\b/i.test(ua))
+   return {mode:'embedded',primary:web,web}
+ if(/Android/i.test(ua))return {mode:'android',primary:intent,other:app,web}
+ if(/iPhone|iPad|iPod/i.test(ua))return {mode:'ios',primary:app,web}
+ return {mode:'desktop',primary:desktop,web:desktop}
+}
+function memberActions(card) {
+ const ids={"黑猫Yuriko_And":"8397219172","七奈Nana_And":"8438431875","布谷Yuni_And":"7960133326","伊律Iri_And":"9193930541","卡绒Karon_And":"6909478477","冷冷Tsuki_And":"9012827373"}
+ const ua=navigator.userAgent
+ const help=document.createElement('div')
+ help.className='weiboHelp'
+ help.setAttribute('role','group')
+ help.setAttribute('aria-label','其他打开方式')
+ help.hidden=true
+ card.after(help)
+ let timer=0
+ function reset(){
+  clearTimeout(timer)
+  help.hidden=true
+  help.replaceChildren()
+ }
+ // Clipboard API usually needs HTTPS, unlike a LAN test over HTTP.
+ function manual(handle) {
+  const parent=modal('复制微博账号','calendarSheet')
+  const box=node(parent,'textarea')
+  box.readOnly=true
+  box.rows=1
+  box.value=handle
+  box.setAttribute('aria-label','长按复制微博账号')
+  box.focus();box.select()
+  node(parent,'p','长按复制，在微博里搜索这个账号。','weiboCopyHint')
+ }
+ function copy(handle) {
+  const done=()=>msg('已复制微博账号')
+  if(window.isSecureContext && navigator.clipboard?.writeText) {
+   navigator.clipboard.writeText(handle).then(done,()=>manual(handle))
+   return
+  }
+  const box=document.createElement('textarea'),previous=document.activeElement
+  box.className='weiboTemporary'
+  box.readOnly=true;box.value=handle
+  document.body.append(box)
+  let ok=false
+  try {
+   box.focus({preventScroll:true});box.select()
+   box.setSelectionRange(0,handle.length)
+   ok=document.execCommand('copy')
+  } catch {}
+  finally {box.remove();previous?.focus({preventScroll:true})}
+  if(ok)done()
+  else manual(handle)
+ }
+ function show(routes,handle) {
+  help.replaceChildren()
+  if(routes.other) {
+   const alt=node(help,'a','换种方式打开')
+   alt.href=routes.other
+   alt.setAttribute('aria-label','换种方式打开微博 App')
+  }
+  const web=node(help,'a','网页版')
+  web.href=routes.web
+  web.rel='noreferrer'
+  const button=btn(help,'复制账号','',()=>copy(handle))
+  button.type='button'
+  help.hidden=false
+ }
+ function wire(member,anchor,label,handle) {
+  const r=profileRoutes(ids[handle],ua)
+  anchor.href=r.primary
+  anchor.rel='noopener noreferrer'
+  if(r.mode==='desktop'){anchor.target='_blank';return}
+  const copyButton=node(label,'button','','copyWeibo')
+  copyButton.type='button'
+  copyButton.setAttribute('aria-label','复制'+member.name+'的微博账号')
+  copyButton.append(ico('copy'))
+  copyButton.addEventListener('click',()=>copy(handle))
+  if(r.mode==='embedded'){
+   anchor.textContent='微博网页版'
+   return
+  }
+  // If the browser silently ignores the scheme, provide user-triggered choices
+  // without forcing a second redirect or sending the visitor to an app store.
+  anchor.addEventListener('click',()=>{
+   clearTimeout(timer)
+   timer=setTimeout(()=>{
+    if(document.visibilityState==='visible' && !anchor.closest('[inert]'))show(r,handle)
+   },1050)
+  })
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer)})
+ window.addEventListener('pagehide',()=>clearTimeout(timer))
+ return {wire,reset}
+}
+
 // An inline disclosure, never a modal. A single row of six permanent controls.
 // Every profile occupies the same grid cell, so changing the selection doesn't resize it.
 ;(() => {
@@ -564,6 +665,7 @@ btn(document.querySelector('.navlinks'),'分享链接','primary',sharePage,'shar
  const reveal = document.getElementById('memberReveal')
  const card = document.getElementById('memberCard')
  const status = document.getElementById('memberStatus')
+ const actions=memberActions(card)
  let active = -1
  function crop(parent,person,alt,left,top,width) {
   const img=document.createElement('img')
@@ -606,19 +708,18 @@ btn(document.querySelector('.navlinks'),'分享链接','primary',sharePage,'shar
   part(name,'span','memberName',m.name)
   part(name,'span','memberLatin',m.latin).lang='en'
   const handle=m.name+m.latin+'_And'
-  part(bio,'p','memberHandle','@'+handle)
+  const label=part(bio,'p','memberHandle','@'+handle)
   const color=part(bio,'p','memberColor')
   part(color,'i','').setAttribute('aria-hidden','true')
   part(color,'span','','应援色 · '+m.color)
   const anchor=part(panel,'a','memberLink primary','个人微博')
-  anchor.href='https://weibo.com/n/'+encodeURIComponent(handle)
+  actions.wire(m,anchor,label,handle)
   anchor.setAttribute('aria-label','打开'+m.name+'的个人微博')
-  anchor.target='_blank'
-  anchor.rel='noopener noreferrer'
   anchor.append(ico('away'))
  }
  function select(index) {
   if(active===index)return
+  actions.reset()
   const wasOpen=active>=0
   const open=index>=0
   active=index

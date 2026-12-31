@@ -596,3 +596,14 @@ html{scrollbar-gutter:stable}
 @media(prefers-reduced-motion:reduce){
  #memberGallery *,#memberGallery *::after{transition:none!important;animation:none!important}
 }
+
+.memberHandle:has(.copyWeibo){display:flex;align-items:center;gap:3px;max-width:100%;font-variant-numeric:tabular-nums}
+.copyWeibo{position:relative;color:#546eb1;min-height:0;width:22px;height:18px;flex:0 0 auto}
+.copyWeibo svg{width:14px;height:14px}
+.copyWeibo:after{content:'';position:absolute;inset:-8px -6px}
+.weiboHelp{display:flex;align-items:center;justify-content:space-evenly;gap:4px;flex-wrap:wrap;padding:4px 0 0;color:#3855b0}
+.weiboHelp a,.weiboHelp button{min-height:40px;padding:0 6px;font-size:13px;white-space:nowrap}
+.weiboHelp :is(a,button):active,.copyWeibo:active{background:#dfe7ff}
+.weiboTemporary{position:fixed;top:0;left:-1000px;opacity:0;width:1px;height:1px;font-size:16px}
+.weiboCopyHint{font-size:14px;color:var(--muted);margin-top:9px}
+@media(max-width:355px){.memberHandle{font-size:11.5px}.copyWeibo{width:17px}.weiboHelp a,.weiboHelp button{padding:0 4px;font-size:12px}}
