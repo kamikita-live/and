@@ -264,14 +264,13 @@ a:hover{color:#243fa8}.primary:hover{filter:brightness(.94)}#days button:hover{b
  .rowHead:hover>.icon{color:var(--blue)}
 }
 @media(min-width:851px){
- .open{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:0 28px;align-items:center}
+ .open{display:grid;grid-template-columns:43% minmax(0,1fr) 74px;gap:0 22px;align-items:center}
  .open .rowHead,.open .actions{grid-column:1/-1}
- .open .eventrow{min-width:0;margin:16px 0}
+ .open .eventrow{display:contents}
+ .open .info{grid-area:2/1;margin:16px 0}
  .open .actions{border-top:1px solid #eff2fa;margin-top:0;padding-top:9px}
- .open .times{grid-template-columns:1fr 1.1fr}
+ .open .times{grid-area:2/2/3/3;grid-template-columns:clamp(144px,17vw,178px) minmax(0,1fr);margin:12px 0}
  .open .times b{font-size:clamp(17px,1.85vw,20px)}
- .open .posterbtn{width:70px}
- .open .posterbtn img{height:95px}
  .open .info h3{font-size:21px}
  .open .tags{margin-top:9px}
 }
@@ -418,3 +417,13 @@ dialog.pairViewer{width:min(96vw,510px);max-width:96vw;max-height:96dvh;overflow
 .pairTip{font-size:14px;color:var(--muted);text-align:center;padding:14px}
 @media(max-width:620px){.event .info h3{font-size:clamp(16px,4.55vw,19px);line-height:1.38}}
 @media(max-width:365px){.event .pairThumb{width:64px}.pairBar button{padding-inline:6px}}
+
+@media(min-width:851px){
+ .open .pairLink{grid-column:1/-1;margin:0 0 14px}
+ .open .posterbtn{grid-area:2/3;justify-self:end;width:auto;margin:14px 0}
+ .open .posterbtn img{width:auto;height:auto;max-width:74px;max-height:115px;object-fit:contain}
+ .open .pairThumb{min-width:60px}
+ .open .pairThumb img{margin:auto;max-height:142px}
+ .open:has(.pairLink) .posterbtn{grid-row:2/4}
+ .open:has(.posterbtn) .pairLink{grid-area:3/1/4/3}
+}
