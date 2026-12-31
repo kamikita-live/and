@@ -676,6 +676,31 @@ function memberActions(card) {
   img.style.transform='translateY('+(-100*top/690)+'%)'
   img.src=person.src
   parent.append(img)
+  return img
+ }
+ // The top row holds 6 x 160px faces, the bottom 6 x 64x80 previews.
+ // Map by portrait file so rearranging the buttons never swaps faces.
+ const tiles=['yuriko','nana','yuni','iri','karon','tsuki'].map(id=>'optimized/and-'+id+'-v1.webp')
+ function thumbnail(parent,member,detail=false){
+  const slot=tiles.indexOf(member.src)
+  if(slot<0)return null
+  const img=part(parent,'img','')
+  img.alt=''
+  img.draggable=false
+  img.style.width=detail?'1500%':'600%'
+  img.style.left=-100*slot+'%'
+  if(detail)img.style.transform='translateY(-66.66666667%)'
+  img.src='optimized/and-avatars-v1.webp'
+  return img
+ }
+ function loadPortrait(panel,m){
+  const frame=panel.querySelector('.memberPortrait')
+  if(frame.querySelector('img[alt]:not([alt=""])'))return
+  const preview=frame.firstElementChild||thumbnail(frame,m,true)
+  if(preview)preview.onerror=()=>preview.remove()
+  const photo=crop(frame,m,m.name+'的公式照',...m.profile)
+  photo.onload=()=>preview?.remove()
+  photo.onerror=()=>photo.remove()
  }
  function part(parent,tag,cls,text=''){
   const element=document.createElement(tag)
@@ -694,7 +719,13 @@ function memberActions(card) {
   button.title=member.name+' '+member.latin
   const ring=part(button,'span','memberRing')
   const [x,y,w]=member.avatar
-  crop(part(ring,'span',''),member,'',x-w/2,y-w/2,w)
+  const face=part(ring,'span',''),icon=thumbnail(face,member)
+  function fallback(){
+   icon?.remove()
+   crop(face,member,'',x-w/2,y-w/2,w)
+  }
+  if(icon)icon.onerror=fallback
+  else fallback()
   button.addEventListener('click',()=>select(i===active?-1:i))
  }
  function profile(m) {
@@ -702,7 +733,7 @@ function memberActions(card) {
   panel.setAttribute('aria-hidden','true')
   panel.inert=true
   panel.style.setProperty('--member-color',m.color==='白色'?'white':m.ring)
-  crop(part(panel,'div','memberPortrait'),m,m.name+'的公式照',...m.profile)
+  part(panel,'div','memberPortrait')
   const bio=part(panel,'div','memberDetails')
   const name=part(bio,'h2','memberHeading')
   part(name,'span','memberName',m.name)
@@ -736,6 +767,7 @@ function memberActions(card) {
   }
   if(open){
    const current=people[index]
+   loadPortrait(card.children[index],current)
    card.style.setProperty('--tint',current.tint)
    status.textContent=current.name+' '+current.latin+'，应援色'+current.color
   }else status.textContent='已收起成员介绍'
