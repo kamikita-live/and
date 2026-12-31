@@ -445,3 +445,217 @@ async function sharePage(){
  }finally{button.disabled=false}
 }
 btn(document.querySelector('.navlinks'),'分享链接','primary',sharePage,'share')
+
+// An inline disclosure, never a modal. A single row of six permanent controls.
+// Every profile occupies the same grid cell, so changing the selection doesn't resize it.
+;(() => {
+ const people = [
+ {
+  "name": "黑猫",
+  "latin": "Yuriko",
+  "color": "蓝色",
+  "ring": "#809af0",
+  "tint": "#eef3ff",
+  "avatar": [
+   239,
+   160,
+   131
+  ],
+  "profile": [
+   81,
+   66,
+   302
+  ],
+  "src": "optimized/and-yuriko-v1.webp"
+ },
+ {
+  "name": "七奈",
+  "latin": "Nana",
+  "color": "紫色",
+  "ring": "#bc9aeb",
+  "tint": "#f5f1ff",
+  "avatar": [
+   208,
+   166,
+   135
+  ],
+  "profile": [
+   58,
+   70,
+   310
+  ],
+  "src": "optimized/and-nana-v1.webp"
+ },
+ {
+  "name": "布谷",
+  "latin": "Yuni",
+  "color": "浅蓝",
+  "ring": "#6ac8e8",
+  "tint": "#edf7ff",
+  "avatar": [
+   235,
+   190,
+   118
+  ],
+  "profile": [
+   83,
+   96,
+   296
+  ],
+  "src": "optimized/and-yuni-v1.webp"
+ },
+ {
+  "name": "伊律",
+  "latin": "Iri",
+  "color": "白色",
+  "ring": "#b9c9df",
+  "tint": "#f1f5fc",
+  "avatar": [
+   230,
+   158,
+   129
+  ],
+  "profile": [
+   66,
+   55,
+   328
+  ],
+  "src": "optimized/and-iri-v1.webp"
+ },
+ {
+  "name": "卡绒",
+  "latin": "Karon",
+  "color": "红色",
+  "ring": "#f08c98",
+  "tint": "#fff1f2",
+  "avatar": [
+   239,
+   191,
+   129
+  ],
+  "profile": [
+   70,
+   95,
+   312
+  ],
+  "src": "optimized/and-karon-v1.webp"
+ },
+ {
+  "name": "冷冷",
+  "latin": "Tsuki",
+  "color": "粉色",
+  "ring": "#f3a7cb",
+  "tint": "#fff1f7",
+  "avatar": [
+   242,
+   136,
+   130
+  ],
+  "profile": [
+   81,
+   33,
+   316
+  ],
+  "src": "optimized/and-tsuki-v1.webp"
+ }
+]
+ const gallery = document.getElementById('memberGallery')
+ const row = document.getElementById('memberRow')
+ const reveal = document.getElementById('memberReveal')
+ const card = document.getElementById('memberCard')
+ const status = document.getElementById('memberStatus')
+ let active = -1
+ function crop(parent,person,alt,left,top,width) {
+  const img=document.createElement('img')
+  img.alt=alt
+  img.draggable=false
+  img.style.width=46000/width+'%'
+  img.style.left=-100*left/width+'%'
+  img.style.transform='translateY('+(-100*top/690)+'%)'
+  img.src=person.src
+  parent.append(img)
+ }
+ function part(parent,tag,cls,text=''){
+  const element=document.createElement(tag)
+  element.className=cls
+  element.textContent=text
+  parent.append(element)
+  return element
+ }
+ function avatar(member,i) {
+  const button=part(row,'button','memberOption')
+  button.type='button'
+  button.style.setProperty('--ring',member.ring)
+  button.setAttribute('aria-controls','memberReveal')
+  button.setAttribute('aria-expanded','false')
+  button.setAttribute('aria-label','查看'+member.name+'的介绍')
+  button.title=member.name+' '+member.latin
+  const ring=part(button,'span','memberRing')
+  const [x,y,w]=member.avatar
+  crop(part(ring,'span',''),member,'',x-w/2,y-w/2,w)
+  button.addEventListener('click',()=>select(i===active?-1:i))
+ }
+ function profile(m) {
+  const panel=part(card,'div','memberItem')
+  panel.setAttribute('aria-hidden','true')
+  panel.inert=true
+  panel.style.setProperty('--member-color',m.color==='白色'?'white':m.ring)
+  crop(part(panel,'div','memberPortrait'),m,m.name+'的公式照',...m.profile)
+  const bio=part(panel,'div','memberDetails')
+  const name=part(bio,'h2','memberHeading')
+  part(name,'span','memberName',m.name)
+  part(name,'span','memberLatin',m.latin).lang='en'
+  const handle=m.name+m.latin+'_And'
+  part(bio,'p','memberHandle','@'+handle)
+  const color=part(bio,'p','memberColor')
+  part(color,'i','').setAttribute('aria-hidden','true')
+  part(color,'span','','应援色 · '+m.color)
+  const anchor=part(panel,'a','memberLink primary','个人微博')
+  anchor.href='https://weibo.com/n/'+encodeURIComponent(handle)
+  anchor.setAttribute('aria-label','打开'+m.name+'的个人微博')
+  anchor.target='_blank'
+  anchor.rel='noopener noreferrer'
+  anchor.append(ico('away'))
+ }
+ function select(index) {
+  if(active===index)return
+  const wasOpen=active>=0
+  const open=index>=0
+  active=index
+  gallery.classList.toggle('memberSwap',wasOpen&&open)
+  gallery.classList.toggle('memberOpen',open)
+  reveal.inert=!open
+  reveal.setAttribute('aria-hidden',String(!open))
+  for(const [i,m] of people.entries()){
+   const isCurrent=i===index, button=row.children[i], item=card.children[i]
+   button.setAttribute('aria-expanded',String(isCurrent))
+   button.setAttribute('aria-label',(isCurrent?'收起':'查看')+m.name+'的介绍')
+   item.inert=!isCurrent
+   item.setAttribute('aria-hidden',String(!isCurrent))
+  }
+  if(open){
+   const current=people[index]
+   card.style.setProperty('--tint',current.tint)
+   status.textContent=current.name+' '+current.latin+'，应援色'+current.color
+  }else status.textContent='已收起成员介绍'
+ }
+ for(const [i,member] of people.entries()){
+  avatar(member,i)
+  profile(member)
+ }
+ gallery.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  if(e.key==='Escape'&&active>=0){
+   e.preventDefault()
+   row.children[active].focus({preventScroll:true})
+   select(-1)
+   return
+  }
+  if(!row.contains(e.target)||!['ArrowLeft','ArrowRight'].includes(e.key))return
+  e.preventDefault()
+  const old=Array.from(row.children).indexOf(e.target)
+  const next=(old+(e.key==='ArrowLeft'?-1:1)+people.length)%people.length
+  row.children[next].focus({preventScroll:true})
+  if(active>=0)select(next)
+ })
+})()
