@@ -779,16 +779,10 @@
     ]
   ],
   "latest": "2026-12-30 20:35",
-  "notices": [
-    {
-      "id": "5379731677515065",
-      "when": "2026-12-24 19:24",
-      "text": "本日物贩即将开始，在新歌空间五楼B桌//@And_Official:明日布谷yuni@布谷Yuni_And 因工作原因无法除出席演出/物贩，冷冷Tsuki@冷冷Tsuki_And 进行前特，造成不便请谅解~"
-    }
-  ],
+  "notices": [],
   "partial": false,
   "read": 5,
-  "checked": "2027-01-01 17:33",
-  "attempted": "2027-01-01 17:33",
+  "checked": "2027-01-02 01:33",
+  "attempted": "2027-01-02 01:33",
   "issue": null
 }
